@@ -38,10 +38,21 @@ These accounts are for local demos only.
 - Repeat login or register quickly and confirm the rate-limit message.
 - Sign in as superadmin. Add an admin. Deactivate and restore an admin. A normal admin cannot deactivate, archive, or change the role of an admin, a superadmin, or their own account. The last active superadmin cannot be removed. Blocked attempts appear in the audit log.
 - As an owner, upload an ID and proof of authority (JPEG, PNG, WEBP, or PDF, 5 MB). Confirm an admin can open the file and the audit log records the view. Create a listing with a photo file or a photo URL.
-- On the landing page, search by title, barangay, and type. Open a listing and click Street View. The tour is Google Street View near that pin in Calapan City.
+- On the landing page, search by title, barangay, and type. Open a listing and click Inside the room when that listing has indoor 360° photos.
 - As a tenant, open **Reservations**, pay the down payment on the local mock page (`PAYMONGO_MOCK=true`), and print the receipt after it is confirmed. The listing stays Available until that payment is confirmed.
 - As an admin, open **Payments**, filter by status, and mark a `needs_refund` payment refunded. The audit log records it.
 - Leave the tenant and owner dashboards open and confirm reservations refresh about every 30 seconds. Notification bells show an unread count.
+
+## First time after a pull
+
+Use Node.js 20 or newer.
+
+1. From `client`: `npm install`
+2. From `server`: `npm install`
+3. Copy `server/.env.example` to `server/.env`. The example already points at the local database on port `27018`, prints OTP codes in the API console, and uses the mock payment page.
+4. Phone-tour stitching needs Python with OpenCV. From `server`: `python -m pip install -r requirements.txt`
+
+Do not commit `server/.env`. It stays on your machine.
 
 ## Start everything
 
@@ -49,7 +60,7 @@ Use three terminals. Keep the first one open. Closing it drops the local databas
 
 1. Local Mongo, from `server`:
    `npx tsx src/scripts/localMongo.ts`
-   Wait until it prints `LOCAL_MONGO_READY`. The URI is `mongodb://127.0.0.1:27018/renta`. Put that in `server/.env` as `MONGODB_URI`.
+   Wait until it prints `LOCAL_MONGO_READY`. The URI is `mongodb://127.0.0.1:27018/renta`.
 2. Seed, from `server`:
    `npm run seed:demo`
    This creates the demo accounts if they are missing, about 12 approved listings with local placeholder photos, one pending owner with documents, one disapproved listing, one reservation in each status, and a few notifications. Running it again does not duplicate those rows.
@@ -58,7 +69,24 @@ Use three terminals. Keep the first one open. Closing it drops the local databas
    It listens on http://localhost:5000.
 4. Client, from `client`:
    `npm run dev`
-   Open http://127.0.0.1:5173.
+   The first start creates a local certificate in `client/certs`. That folder is not committed.
+   Open https://localhost:5173. The browser warns that the certificate is not trusted. Continue anyway. This is a local development certificate, and the camera on a phone only works on this https address.
+
+## Open the site on a phone
+
+The phone and the computer must be on the same network. Ethernet on the computer is fine when the phone is on that router's Wi-Fi.
+
+1. Start Mongo, the API, and the client as above. Leave all three running.
+2. In the client terminal, use the line that starts with `Network:`. It looks like `https://192.168.1.20:5173/`. If several lines appear, use the address that matches the phone's network. An address starting with `192.168.56` is usually a virtual machine and the phone cannot use it.
+3. On the phone, open that https address. Do not type `http://`, and do not use `localhost`. `localhost` on the phone is the phone itself.
+4. Accept the certificate warning:
+   - iPhone Safari: tap **Show Details**, then **visit this website**.
+   - Android Chrome: tap **Advanced**, then **Proceed**.
+5. If Windows asks whether to allow Node through the firewall, allow it on private networks.
+6. Sign in again. The https address is a separate site from http, so an older login is not kept.
+7. The camera is only available after the certificate warning is accepted. From an owner account, open a listing's **Phone tour**, then **Capture with phone**, and allow camera access.
+
+A partial room still stitches. The part that was not photographed stays dark. Photos still need to overlap, or there is nothing to join. Tenants see a tour only after it is published.
 
 Demo sign-in, local only:
 
@@ -72,7 +100,7 @@ Demo sign-in, local only:
 
 Tenant
 
-1. Open http://127.0.0.1:5173 and choose Sign in.
+1. Open https://localhost:5173 and choose Sign in.
 2. Sign in as tenant@gmail.com.
 3. On Discover, type `Ilaya` in the search box. The matches come from the API, not a sample list.
 4. Open a demo listing that is still available.
@@ -107,7 +135,9 @@ Superadmin
 
 - Atlas IP: a cloud `MONGODB_URI` fails until your current IP is allowed in the Atlas network access list. For a local demo, use the `27018` memory server instead.
 - DNS: home networks sometimes block MongoDB SRV lookups. The API already asks `8.8.8.8` and `1.1.1.1`. If a `mongodb+srv` URI still fails, use the local server.
-- Stale service worker: if the site shows an old page, open DevTools, Application, Service Workers, unregister it, then hard-refresh http://127.0.0.1:5173.
+- Stale service worker: if the site shows an old page, open DevTools, Application, Service Workers, unregister it, then hard-refresh https://localhost:5173.
+- Phone cannot open the page: use the `Network:` https address from the client terminal, not `localhost` and not `http://`. The phone must be on the same network. Accept the certificate warning. If Safari says the network connection was lost, stop the client and start `npm run dev` again so it uses the HTTP/1.1 dev server.
+- Phone camera stays on "Opening the camera": the page is still on `http://`, or the certificate warning was not accepted. Open the https Network address and allow camera access when the browser asks.
 - Gmail app password: OTP mail needs `GMAIL_USER` and a Google App Password in `server/.env`, not the normal Gmail password. See the setup steps above. Local testing can set `OTP_LOG_CODE=true` and read the code in the API console.
 - PayMongo test keys: real checkout needs `PAYMONGO_SECRET_KEY` and `PAYMONGO_WEBHOOK_SECRET` from the PayMongo test dashboard. For the demo, set `PAYMONGO_MOCK=true` and use the local Pay page. Production refuses to start with the mock turned on.
 - Data lost when localMongo stops: the database on port `27018` lives only in that process. Stop it and the listings, users, and payments are gone. Start it again and run `npm run seed:demo`.

@@ -7,12 +7,30 @@ import { geocodeInCalapan } from "../utils/geocode";
 import { isSafeHttpUrl } from "../utils/httpUrl";
 import { CALAPAN_BARANGAYS, canonicalBarangay, isInsideCalapan } from "../data/calapanBarangays";
 import { saveListingPhoto, sniffFile } from "../utils/files";
+import { publishedTour } from "./tourController";
+import { imageSize } from "../utils/imageSize";
 import { requireObjectId } from "../utils/params";
 import { notify } from "../services/notify";
 
 function readCoordinate(value: unknown): number | null {
   const number = typeof value === "number" ? value : Number(value);
   return Number.isFinite(number) ? number : null;
+}
+
+function readPanoramas(value: unknown): { ok: true; items: { label: string; url: string }[] } | { ok: false; message: string } {
+  if (value === undefined || value === null) return { ok: true, items: [] };
+  if (!Array.isArray(value)) return { ok: false, message: "360° photos must be a list." };
+  if (value.length > 5) return { ok: false, message: "A listing can have at most 5 360° photos." };
+  const items = [];
+  for (const entry of value) {
+    const label = entry && typeof entry === "object" ? String((entry as { label?: unknown }).label ?? "").trim() : "";
+    const url = entry && typeof entry === "object" ? (entry as { url?: unknown }).url : "";
+    if (!label || label.length > 40 || !isSafeHttpUrl(url)) {
+      return { ok: false, message: "Each 360° photo needs a room name and an http(s) link." };
+    }
+    items.push({ label, url });
+  }
+  return { ok: true, items };
 }
 
 function readPanoramaUrl(value: unknown): { ok: true; url: string } | { ok: false } {
@@ -44,6 +62,28 @@ export async function uploadListingPhoto(req: Request, res: Response) {
   } catch (error) {
     console.error("Failed to store listing photo:", error);
     res.status(500).json({ message: "Failed to store the photo." });
+  }
+}
+
+export async function uploadListingPanorama(req: Request, res: Response) {
+  try {
+    const file = req.file;
+    if (!file) return res.status(400).json({ message: "Choose a 360° photo to upload." });
+    const mime = sniffFile(file.buffer);
+    if (mime !== "image/jpeg" && mime !== "image/webp") {
+      return res.status(400).json({ message: "360° photos must be JPEG or WebP." });
+    }
+    const size = imageSize(file.buffer, mime);
+    const ratio = size ? size.width / size.height : 0;
+    if (!size || ratio < 1.9 || ratio > 2.1) {
+      return res.status(400).json({ message: "360° photos must be about twice as wide as they are tall." });
+    }
+    const name = await saveListingPhoto(file.buffer, mime);
+    const base = `${req.protocol}://${req.get("host")}`;
+    res.status(201).json({ imageUrl: `${base}/api/v1/media/listings/${name}` });
+  } catch (error) {
+    console.error("Failed to store 360 photo:", error);
+    res.status(500).json({ message: "Failed to store the 360° photo." });
   }
 }
 
@@ -107,7 +147,8 @@ export async function getListingById(req: Request, res: Response) {
       return res.status(404).json({ message: "Listing not found." });
     }
 
-    res.json({ listing });
+    const virtualTour = await publishedTour(listing._id);
+    res.json({ listing, virtualTour });
   } catch (error) {
     console.error("Failed to fetch listing:", error);
     res.status(500).json({ message: "Failed to fetch listing." });
@@ -137,6 +178,7 @@ export async function createListing(req: Request, res: Response) {
       ownerName,
       imageUrl,
       panoramaUrl,
+      panoramas,
     } = req.body;
     const barangay = canonicalBarangay(req.body.barangay);
     const lat = readCoordinate(req.body.lat);
@@ -154,6 +196,8 @@ export async function createListing(req: Request, res: Response) {
     if (!panorama.ok) {
       return res.status(400).json({ message: "The 360° photo link must start with http or https." });
     }
+    const rooms = readPanoramas(panoramas);
+    if (!rooms.ok) return res.status(400).json({ message: rooms.message });
 
     if (lat == null || lng == null || !isInsideCalapan(lat, lng)) {
       return res.status(400).json({ message: "Click the map to place the pin inside Calapan City." });
@@ -174,6 +218,7 @@ export async function createListing(req: Request, res: Response) {
       ownerId: req.auth?.userId,
       imageUrl,
       panoramaUrl: panorama.url || undefined,
+      panoramas: rooms.items,
       verified: false,
       available: true,
       transparency: 0,
@@ -226,6 +271,8 @@ export async function updateListing(req: Request, res: Response) {
     const barangayChanged = Boolean(nextBarangay && nextBarangay !== listing.barangay);
     const pinChanged = nextLat != null && nextLng != null && (nextLat !== listing.lat || nextLng !== listing.lng);
     const photoChanged = req.body.imageUrl !== undefined && req.body.imageUrl !== listing.imageUrl;
+    const rooms = req.body.panoramas === undefined ? null : readPanoramas(req.body.panoramas);
+    if (rooms && !rooms.ok) return res.status(400).json({ message: rooms.message });
     const panorama = readPanoramaUrl(req.body.panoramaUrl);
     if (!panorama.ok) {
       return res.status(400).json({ message: "The 360° photo link must start with http or https." });
@@ -248,6 +295,7 @@ export async function updateListing(req: Request, res: Response) {
     if (req.body.panoramaUrl !== undefined) {
       listing.panoramaUrl = panorama.url || undefined;
     }
+    if (rooms?.ok) listing.panoramas = rooms.items;
 
     if (returnToReview) {
       listing.verified = false;

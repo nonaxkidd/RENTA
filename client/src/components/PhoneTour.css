@@ -1,0 +1,147 @@
+.phone-tour-overlay,
+.phone-tour-preview {
+  position: fixed;
+  inset: 0;
+  z-index: 3200;
+  background: rgba(6, 31, 41, 0.86);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.phone-tour-preview {
+  z-index: 3600;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 10px;
+  background: #061f29;
+  padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+}
+
+.phone-tour-preview > button {
+  align-self: flex-end;
+  border: 1px solid rgba(245, 244, 237, 0.35);
+  background: transparent;
+  color: #f5f4ed;
+  border-radius: 999px;
+  padding: 8px 12px;
+  font: inherit;
+  font-weight: 700;
+}
+
+.phone-tour {
+  width: min(760px, 100%);
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  background: #f5f4ed;
+  color: #061f29;
+  border-radius: 16px;
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+}
+
+.phone-tour-bar,
+.phone-tour-actions,
+.phone-tour-capture,
+.phone-tour-link {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.phone-tour h2,
+.phone-tour h3,
+.phone-tour p {
+  margin: 0;
+}
+
+.phone-tour-kicker {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.phone-tour-note,
+.phone-tour-status,
+.phone-tour-message {
+  font-size: 13px;
+  color: #3d555c;
+}
+
+.phone-tour button,
+.phone-tour select,
+.phone-tour input {
+  font: inherit;
+}
+
+.phone-tour button {
+  border: 1px solid #061f29;
+  background: #061f29;
+  color: #f5f4ed;
+  border-radius: 999px;
+  padding: 8px 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.phone-tour button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.phone-tour-rooms {
+  display: grid;
+  gap: 10px;
+}
+
+.phone-tour-rooms article {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 10px;
+  align-items: center;
+}
+
+.phone-tour-rooms img {
+  width: 96px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 8px;
+  background: #d7ddd8;
+}
+
+.phone-tour-rooms label,
+.phone-tour-capture label {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.phone-tour input,
+.phone-tour select {
+  border: 1px solid #c9d0cc;
+  border-radius: 8px;
+  padding: 6px 8px;
+  background: #fff;
+}
+
+.phone-tour-wait {
+  position: fixed;
+  inset: 0;
+  z-index: 3900;
+  display: grid;
+  place-items: center;
+  color: #f5f4ed;
+}
+
+@media (max-width: 700px) {
+  .phone-tour-rooms article {
+    grid-template-columns: 1fr;
+  }
+}

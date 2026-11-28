@@ -18,6 +18,7 @@ export interface IListing extends Document {
   ownerId?: mongoose.Types.ObjectId;
   imageUrl?: string;
   panoramaUrl?: string;
+  panoramas?: { label: string; url: string }[];
   reviewNote?: string;
   reviewedAt?: Date;
   archivedAt?: Date;
@@ -42,6 +43,14 @@ const listingSchema = new Schema<IListing>(
     ownerId: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
     imageUrl: { type: String },
     panoramaUrl: { type: String },
+    panoramas: {
+      type: [{ label: { type: String, required: true, maxlength: 40 }, url: { type: String, required: true } }],
+      default: undefined,
+      validate: {
+        validator: (value: unknown[]) => !value || value.length <= 5,
+        message: "A listing can have at most 5 360° photos.",
+      },
+    },
     reviewNote: { type: String, maxlength: 500 },
     reviewedAt: { type: Date },
     archivedAt: { type: Date },

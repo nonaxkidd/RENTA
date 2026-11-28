@@ -6,10 +6,21 @@ import { decryptBuffer, encryptBuffer } from "./cryptoDocs";
 
 export const PRIVATE_DIR = path.resolve(__dirname, "../../storage/private-docs");
 export const LISTING_DIR = path.resolve(__dirname, "../../storage/public-listings");
+export const CAPTURE_DIR = path.resolve(__dirname, "../../storage/tour-captures");
 
 export const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024, files: 2 },
+});
+
+export const uploadPanorama = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 15 * 1024 * 1024, files: 1 },
+});
+
+export const uploadTourCaptures = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 8 * 1024 * 1024, files: 12 },
 });
 
 export function sniffFile(buffer: Buffer): "image/jpeg" | "image/png" | "image/webp" | "application/pdf" | null {
@@ -33,6 +44,18 @@ export async function readEncryptedDoc(name: string): Promise<Buffer> {
   }
   const stored = await fs.promises.readFile(path.join(PRIVATE_DIR, name));
   return decryptBuffer(stored);
+}
+
+export async function saveTourCapture(buffer: Buffer): Promise<string> {
+  await fs.promises.mkdir(CAPTURE_DIR, { recursive: true });
+  const name = `${randomBytes(16).toString("hex")}.jpg`;
+  await fs.promises.writeFile(path.join(CAPTURE_DIR, name), buffer);
+  return name;
+}
+
+export async function deleteTourCapture(name: string) {
+  if (!/^[a-f0-9]{32}\.jpg$/.test(name)) return;
+  await fs.promises.rm(path.join(CAPTURE_DIR, name), { force: true });
 }
 
 export async function saveListingPhoto(buffer: Buffer, mime: "image/jpeg" | "image/png" | "image/webp"): Promise<string> {

@@ -1,10 +1,15 @@
 import bcrypt from "bcryptjs";
+import fs from "fs";
 import type { Express } from "express";
 import mongoose from "mongoose";
 import { MongoMemoryServer } from "mongodb-memory-server";
+import path from "path";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { encodeEquirectJpeg } from "../utils/equirectJpeg";
+import { isFullSphere } from "../utils/stitchPanorama";
 import { User } from "../models/User";
+import { VirtualTour } from "../models/VirtualTour";
 import { Payment } from "../models/Payment";
 import { Listing } from "../models/Listing";
 
@@ -359,5 +364,111 @@ describe("RENTA API", () => {
     expect(response.status).toBe(403);
     const stored = await User.findById(superadmin._id);
     expect(stored?.status).toBe("active");
+  });
+
+  it("rejects a 360 photo that is not 2:1, and a listing without panoramas has no tour", async () => {
+    const owner = await makeUser("tour.owner@gmail.com", "owner", "09170001220");
+    const admin = await makeUser("tour.admin@renta.local", "admin", "09170001221");
+    const ownerToken = await login(owner.email);
+    const adminToken = await login(admin.email);
+    const square = encodeEquirectJpeg(16, 16, () => [20, 40, 60]);
+    const wide = encodeEquirectJpeg(32, 16, () => [20, 120, 180]);
+
+    const rejected = await request(app)
+      .post("/api/v1/listings/panorama")
+      .set("Authorization", `Bearer ${ownerToken}`)
+      .attach("photo", square, "square.jpg");
+    expect(rejected.status).toBe(400);
+
+    const accepted = await request(app)
+      .post("/api/v1/listings/panorama")
+      .set("Authorization", `Bearer ${ownerToken}`)
+      .attach("photo", wide, "room.jpg");
+    expect(accepted.status).toBe(201);
+    expect(String(accepted.body.imageUrl)).toContain("/api/v1/media/listings/");
+
+    const listingId = await listingFor(ownerToken, "No tour room", 1800);
+    await request(app).patch(`/api/v1/admin/listings/${listingId}/review`).set("Authorization", `Bearer ${adminToken}`).send({ decision: "approve" });
+    const plain = await request(app).get(`/api/v1/listings/${listingId}`);
+    expect(plain.status).toBe(200);
+    expect(plain.body.listing.panoramas ?? []).toHaveLength(0);
+    expect(plain.body.virtualTour).toBeNull();
+    const detail = fs.readFileSync(path.resolve(__dirname, "../../../client/src/pages/ListingDetail.tsx"), "utf8");
+    expect(detail).toContain("hasRoomTour(listing.panoramas) && (");
+    expect(detail).toContain("Inside the room");
+    expect(detail).toContain("hasVirtualTour(virtualTour) && (");
+    expect(detail).toContain("Take Virtual Tour");
+
+    const kept = await request(app).put(`/api/v1/listings/${listingId}`).set("Authorization", `Bearer ${ownerToken}`).send({
+      panoramas: [{ label: "Living room", url: accepted.body.imageUrl }],
+    });
+    expect(kept.status).toBe(200);
+    expect(kept.body.listing.verified).toBe(true);
+    expect(kept.body.listing.panoramas).toHaveLength(1);
+  });
+
+  it("keeps a phone tour private until it is published, and blocks other owners", async () => {
+    expect(isFullSphere(2000, 1000)).toBe(true);
+    expect(isFullSphere(2000, 800)).toBe(false);
+    expect(isFullSphere(256, 128)).toBe(false);
+
+    const owner = await makeUser("phone.owner@gmail.com", "owner", "09170001230");
+    const other = await makeUser("phone.other@gmail.com", "owner", "09170001231");
+    const tenant = await makeUser("phone.tenant@gmail.com", "tenant", "09170001232");
+    const admin = await makeUser("phone.admin@renta.local", "admin", "09170001233");
+    const ownerToken = await login(owner.email);
+    const otherToken = await login(other.email);
+    const tenantToken = await login(tenant.email);
+    const adminToken = await login(admin.email);
+    const listingId = await listingFor(ownerToken, "Phone tour room", 2200);
+
+    const tooFew = await request(app)
+      .post(`/api/v1/listings/${listingId}/tour/stitch`)
+      .set("Authorization", `Bearer ${ownerToken}`)
+      .field("roomName", "Living Room")
+      .attach("photos", encodeEquirectJpeg(16, 16, () => [1, 2, 3]), "a.jpg");
+    expect(tooFew.status).toBe(400);
+
+    const stranger = await request(app)
+      .post(`/api/v1/listings/${listingId}/tour/stitch`)
+      .set("Authorization", `Bearer ${otherToken}`)
+      .field("roomName", "Living Room");
+    expect(stranger.status).toBe(403);
+
+    const tenantTry = await request(app).get(`/api/v1/listings/${listingId}/tour`).set("Authorization", `Bearer ${tenantToken}`);
+    expect(tenantTry.status).toBe(403);
+
+    await VirtualTour.create({
+      listingId,
+      createdBy: owner._id,
+      status: "draft",
+      scenes: [{
+        roomName: "Living Room",
+        panoramaUrl: "http://localhost:5000/api/v1/media/listings/demo.jpg",
+        thumbnailUrl: "http://localhost:5000/api/v1/media/listings/demo-thumb.jpg",
+        initialYaw: 0,
+        initialPitch: 0,
+        initialHfov: 100,
+      }],
+      hotspots: [],
+    });
+
+    await request(app).patch(`/api/v1/admin/listings/${listingId}/review`).set("Authorization", `Bearer ${adminToken}`).send({ decision: "approve" });
+    const hidden = await request(app).get(`/api/v1/listings/${listingId}`);
+    expect(hidden.status).toBe(200);
+    expect(hidden.body.virtualTour).toBeNull();
+
+    const published = await request(app).put(`/api/v1/listings/${listingId}/tour`).set("Authorization", `Bearer ${ownerToken}`).send({ status: "published" });
+    expect(published.status).toBe(200);
+    expect(published.body.tour.status).toBe("published");
+
+    const visible = await request(app).get(`/api/v1/listings/${listingId}`);
+    expect(visible.body.virtualTour.scenes).toHaveLength(1);
+    expect(visible.body.listing.verified).toBe(true);
+
+    const blocked = await request(app).put(`/api/v1/listings/${listingId}/tour`).set("Authorization", `Bearer ${otherToken}`).send({ status: "draft" });
+    expect(blocked.status).toBe(403);
+    const still = await VirtualTour.findOne({ listingId });
+    expect(still?.status).toBe("published");
   });
 });

@@ -32,6 +32,7 @@ interface ApiListing {
   lat: number;
   lng: number;
   panoramaUrl?: string;
+  panoramas?: { label: string; url: string }[];
 }
 
 interface HistoryEntry {
@@ -462,7 +463,7 @@ function TenantDashboard() {
           className="bracket-listing-card"
         >
           <div className="bracket-listing-thumb">
-            <span className="bracket-tour-badge">{listing.lat != null && listing.lng != null ? "Street View" : "Photos"}</span>
+            <span className="bracket-tour-badge">{listing.panoramas && listing.panoramas.length > 0 ? "Inside" : "Photos"}</span>
             {listing.verified && <span className="bracket-verified-tag">Verified</span>}
           </div>
           <div className="bracket-listing-info">

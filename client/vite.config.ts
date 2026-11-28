@@ -33,4 +33,21 @@ export default defineConfig({
       },
     }),
   ],
+  server: {
+    proxy: {
+      '/api': {
+        target: 'http://127.0.0.1:5000',
+        configure(proxy) {
+          proxy.on('proxyReq', (proxyReq, req) => {
+            const host = req.headers.host
+            if (typeof host === 'string') {
+              proxyReq.setHeader('host', host)
+              proxyReq.setHeader('X-Forwarded-Host', host)
+            }
+            proxyReq.setHeader('X-Forwarded-Proto', 'https')
+          })
+        },
+      },
+    },
+  },
 })

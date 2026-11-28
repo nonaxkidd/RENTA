@@ -1,11 +1,10 @@
 import axios from "axios";
 
-// VITE_API_URL is injected by Vite at build/dev-server start.
-// On a phone, localhost points to the phone itself, so use the backend
-// Dev Tunnel URL in client/.env.local when testing from another device.
+// Leave VITE_API_URL unset in local development. The dev server proxies
+// /api to the API, so a phone on the same network does not call its own localhost.
 const configuredApiUrl = import.meta.env.VITE_API_URL?.trim();
 const apiBaseUrl = (
-  configuredApiUrl || "http://localhost:5000/api/v1"
+  configuredApiUrl || (import.meta.env.DEV ? "/api/v1" : "http://localhost:5000/api/v1")
 ).replace(/\/+$/, "");
 
 const api = axios.create({

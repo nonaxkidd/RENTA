@@ -23,7 +23,9 @@ dotenv.config();
 const app = express();
 
 const trustProxy = Number(process.env.TRUST_PROXY);
-if (Number.isFinite(trustProxy) && trustProxy > 0) {
+if (process.env.NODE_ENV !== "production") {
+  app.set("trust proxy", 1);
+} else if (Number.isFinite(trustProxy) && trustProxy > 0) {
   app.set("trust proxy", trustProxy);
 }
 
@@ -36,14 +38,36 @@ const allowedOrigins = new Set(
     .map(normalizeOrigin)
     .filter(Boolean)
 );
+function isPrivateDevOrigin(origin: string) {
+  let url: URL;
+  try {
+    url = new URL(origin);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") return false;
+  const parts = url.hostname.split(".");
+  if (parts.length !== 4) return false;
+  const nums = parts.map((part) => Number(part));
+  if (nums.some((num) => !Number.isInteger(num) || num < 0 || num > 255)) return false;
+  if (nums[0] === 10) return true;
+  if (nums[0] === 192 && nums[1] === 168) return true;
+  return nums[0] === 172 && nums[1] >= 16 && nums[1] <= 31;
+}
+
 if (process.env.NODE_ENV !== "production") {
   allowedOrigins.add("http://127.0.0.1:5173");
   allowedOrigins.add("http://localhost:5173");
+  allowedOrigins.add("https://127.0.0.1:5173");
+  allowedOrigins.add("https://localhost:5173");
 }
 
 app.use(cors({
   origin(origin, callback) {
-    if (!origin || allowedOrigins.has(normalizeOrigin(origin))) {
+    const allowed = !origin
+      || allowedOrigins.has(normalizeOrigin(origin))
+      || (process.env.NODE_ENV !== "production" && isPrivateDevOrigin(origin));
+    if (allowed) {
       callback(null, true);
       return;
     }

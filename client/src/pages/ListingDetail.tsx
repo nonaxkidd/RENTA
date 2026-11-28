@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { useParams, useNavigate, Link, useSearchParams } from "react-router-dom";
 import { MapContainer, TileLayer, Marker } from "react-leaflet";
@@ -6,8 +6,14 @@ import { LockToCalapan } from "../components/BarangayPinMap";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import api from "../services/api";
-import PanoramaTour from "../components/PanoramaTour";
+import { hasRoomTour } from "../components/panoramaRooms";
+import type { RoomPanorama } from "../components/panoramaRooms";
+import { hasVirtualTour } from "../components/tourShots";
+import type { VirtualTourView } from "../components/tourShots";
 import "./ListingDetail.css";
+
+const RoomTour = lazy(() => import("../components/RoomTour"));
+const VirtualTourViewer = lazy(() => import("../components/VirtualTourViewer"));
 
 interface ListingData {
   _id: string;
@@ -27,6 +33,7 @@ interface ListingData {
   ownerName: string;
   imageUrl?: string;
   panoramaUrl?: string;
+  panoramas?: RoomPanorama[];
 }
 
 interface RentaUser {
@@ -84,16 +91,21 @@ function ListingDetail() {
   const [reserveNotes, setReserveNotes] = useState("");
   const [reserveMessage, setReserveMessage] = useState("");
   const [myReservation, setMyReservation] = useState<{ _id: string; queueStatus: string; ownerResponse?: string } | null>(null);
-  const [tourOpen, setTourOpen] = useState(false);
+  const [roomTourOpen, setRoomTourOpen] = useState(false);
+  const [virtualTour, setVirtualTour] = useState<VirtualTourView | null>(null);
+  const [virtualOpen, setVirtualOpen] = useState(false);
 
   useEffect(() => {
-    if (!tourOpen) return;
+    if (!roomTourOpen && !virtualOpen) return;
     function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") setTourOpen(false);
+      if (event.key === "Escape") {
+        setRoomTourOpen(false);
+        setVirtualOpen(false);
+      }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [tourOpen]);
+  }, [roomTourOpen, virtualOpen]);
 
   useEffect(() => {
     let cancelled = false;
@@ -101,7 +113,10 @@ function ListingDetail() {
     async function load() {
       try {
         const response = await api.get(`/listings/${id}`);
-        if (!cancelled) setListing(response.data.listing);
+        if (!cancelled) {
+          setListing(response.data.listing);
+          setVirtualTour(response.data.virtualTour ?? null);
+        }
       } catch {
         if (!cancelled) setError("This listing couldn't be found.");
       } finally {
@@ -286,9 +301,16 @@ function ListingDetail() {
         className="detail-hero"
         style={listing.imageUrl ? { backgroundImage: `url(${listing.imageUrl})` } : undefined}>
         {listing.verified && <span className="detail-verified-badge">Verified owner</span>}
-        <button type="button" className="detail-tour-badge detail-tour-trigger" onClick={() => setTourOpen(true)}>
-          Street View
-        </button>
+        {hasRoomTour(listing.panoramas) && (
+          <button type="button" className="detail-tour-badge detail-tour-trigger" onClick={() => setRoomTourOpen(true)}>
+            Inside the room
+          </button>
+        )}
+        {hasVirtualTour(virtualTour) && (
+          <button type="button" className="detail-tour-badge detail-tour-trigger" onClick={() => setVirtualOpen(true)}>
+            Take Virtual Tour
+          </button>
+        )}
 
         {isTenant && (
           <button
@@ -475,14 +497,29 @@ function ListingDetail() {
         </div>
       </div>
 
-      {tourOpen && (
-        <div className="tour-modal-overlay" onClick={() => setTourOpen(false)}>
-          <div className="tour-modal" role="dialog" aria-label="Google Street View" onClick={(event) => event.stopPropagation()}>
-            <button type="button" className="tour-modal-close" onClick={() => setTourOpen(false)} aria-label="Close tour">
+      {virtualOpen && hasVirtualTour(virtualTour) && (
+        <div className="tour-modal-overlay" onClick={() => setVirtualOpen(false)}>
+          <div className="tour-modal" role="dialog" aria-label="Virtual tour" onClick={(event) => event.stopPropagation()}>
+            <button type="button" className="tour-modal-close" onClick={() => setVirtualOpen(false)} aria-label="Close tour">
               ×
             </button>
-            <PanoramaTour lat={listing.lat} lng={listing.lng} />
-            <p className="tour-modal-note">Google Street View near this pin in Calapan City. Drag to look around.</p>
+            <Suspense fallback={<p className="tour-modal-note">Opening the virtual tour...</p>}>
+              <VirtualTourViewer scenes={virtualTour?.scenes ?? []} hotspots={virtualTour?.hotspots ?? []} />
+            </Suspense>
+          </div>
+        </div>
+      )}
+
+      {roomTourOpen && hasRoomTour(listing.panoramas) && (
+        <div className="tour-modal-overlay" onClick={() => setRoomTourOpen(false)}>
+          <div className="tour-modal" role="dialog" aria-label="Inside the room" onClick={(event) => event.stopPropagation()}>
+            <button type="button" className="tour-modal-close" onClick={() => setRoomTourOpen(false)} aria-label="Close tour">
+              ×
+            </button>
+            <Suspense fallback={<p className="tour-modal-note">Opening the room...</p>}>
+              <RoomTour rooms={listing.panoramas ?? []} />
+            </Suspense>
+            <p className="tour-modal-note">You are inside this room. Drag to look around.</p>
           </div>
         </div>
       )}

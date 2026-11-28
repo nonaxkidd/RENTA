@@ -3,3 +3,5 @@ node_modules/
 dist/
 client/dev-dist/
 server/storage/
+__pycache__/
+*.pyc

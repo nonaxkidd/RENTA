@@ -4,6 +4,7 @@ import api from "../services/api";
 import OwnerVerificationPanel from "../components/OwnerVerificationPanel";
 import BarangayPinMap from "../components/BarangayPinMap";
 import { NotificationList, useNotificationFeed } from "../components/NotificationList";
+import PhoneTour from "../components/PhoneTour";
 import "./OwnerDashboard.css";
 
 interface RentaUser {
@@ -26,6 +27,7 @@ interface OwnerListing {
   description: string;
   imageUrl?: string;
   panoramaUrl?: string;
+  panoramas?: { label: string; url: string }[];
   reviewNote?: string;
   lat?: number;
   lng?: number;
@@ -163,9 +165,9 @@ function OwnerDashboard() {
   const [houseRulesText, setHouseRulesText] = useState("");
   const [imageUrl, setImageUrl] = useState("");
   const [photoFile, setPhotoFile] = useState<File | null>(null);
-  const [panoramaUrl, setPanoramaUrl] = useState("");
-  const [panoramaFile, setPanoramaFile] = useState<File | null>(null);
+  const [panoramaDrafts, setPanoramaDrafts] = useState<{ label: string; url: string; file: File | null }[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [phoneTour, setPhoneTour] = useState<{ id: string; title: string } | null>(null);
   const notifications = useNotificationFeed();
   const [submitting, setSubmitting] = useState(false);
   const [formMessage, setFormMessage] = useState("");
@@ -266,8 +268,7 @@ function OwnerDashboard() {
     setHouseRulesText("");
     setImageUrl("");
     setPhotoFile(null);
-    setPanoramaUrl("");
-    setPanoramaFile(null);
+    setPanoramaDrafts([]);
     setEditingId(null);
     setFormMessage("");
   }
@@ -287,8 +288,7 @@ function OwnerDashboard() {
     setHouseRulesText((listing.houseRules ?? []).join(", "));
     setImageUrl(listing.imageUrl ?? "");
     setPhotoFile(null);
-    setPanoramaUrl(listing.panoramaUrl ?? "");
-    setPanoramaFile(null);
+    setPanoramaDrafts((listing.panoramas ?? []).map((room) => ({ label: room.label, url: room.url, file: null })));
     setFormMessage("");
     setShowForm(true);
   }
@@ -331,12 +331,26 @@ function OwnerDashboard() {
         return;
       }
 
-      let panorama = panoramaUrl.trim();
-      if (panoramaFile) {
-        const body = new FormData();
-        body.append("photo", panoramaFile);
-        const uploaded = await api.post("/listings/photo", body, getAuthHeaders());
-        panorama = uploaded.data.imageUrl;
+      const panoramas = [];
+      for (const room of panoramaDrafts) {
+        const label = room.label.trim();
+        if (!label && !room.file && !room.url) continue;
+        if (!label) {
+          setFormMessage("Each 360° photo needs a room name.");
+          return;
+        }
+        let url = room.url;
+        if (room.file) {
+          const body = new FormData();
+          body.append("photo", room.file);
+          const uploaded = await api.post("/listings/panorama", body, getAuthHeaders());
+          url = uploaded.data.imageUrl;
+        }
+        if (!url) {
+          setFormMessage("Add a 360° photo for each room.");
+          return;
+        }
+        panoramas.push({ label, url });
       }
 
       const payload = {
@@ -352,7 +366,7 @@ function OwnerDashboard() {
           houseRules: houseRulesText.split(",").map((r) => r.trim()).filter(Boolean),
           ownerName: `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim(),
           imageUrl: photo,
-          panoramaUrl: panorama,
+          panoramas,
       };
       const response = editingId
         ? await api.put(`/listings/${editingId}`, payload, getAuthHeaders())
@@ -485,15 +499,42 @@ function OwnerDashboard() {
             </div>
 
             <div className="odash-form-group">
-              <label>360° photo (optional)</label>
-              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setPanoramaFile(e.target.files?.[0] ?? null)} />
-              <input
-                type="url"
-                value={panoramaUrl}
-                onChange={(e) => setPanoramaUrl(e.target.value)}
-                placeholder="or paste a 360° photo link"
-              />
-              <p className="odash-hint">Use a full equirectangular JPEG, PNG, or WebP. Changing it on an approved listing sends the listing back for review.</p>
+              <label>360° rooms (optional)</label>
+              {panoramaDrafts.map((room, index) => (
+                <div className="odash-form-row" key={index}>
+                  <input
+                    value={room.label}
+                    placeholder="Room name"
+                    maxLength={40}
+                    onChange={(event) => setPanoramaDrafts((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, label: event.target.value } : item))}
+                  />
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/webp"
+                    onChange={(event) => {
+                      const file = event.target.files?.[0] ?? null;
+                      setPanoramaDrafts((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, file } : item));
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="odash-room-remove"
+                    onClick={() => setPanoramaDrafts((current) => current.filter((_, itemIndex) => itemIndex !== index))}
+                  >
+                    Remove
+                  </button>
+                </div>
+              ))}
+              {panoramaDrafts.length < 5 && (
+                <button
+                  type="button"
+                  className="odash-new-btn"
+                  onClick={() => setPanoramaDrafts((current) => [...current, { label: "", url: "", file: null }])}
+                >
+                  Add 360° room
+                </button>
+              )}
+              <p className="odash-hint">JPEG or WebP, about twice as wide as it is tall, up to 15 MB. Up to 5 rooms. Updating the tour does not send an approved listing back for review. To build a room from phone photos, use Phone tour on the listing card.</p>
             </div>
 
             {formMessage && <p className="odash-form-message">{formMessage}</p>}
@@ -548,6 +589,7 @@ function OwnerDashboard() {
                     )}
                     <div className="odash-listing-actions">
                       <button type="button" className="odash-new-btn odash-listing-action" onClick={() => openEditor(listing)}>Edit</button>
+                      <button type="button" className="odash-new-btn odash-listing-action" onClick={() => setPhoneTour({ id: listing._id, title: listing.title })}>Phone tour</button>
                       <button type="button" className="odash-new-btn odash-listing-action danger" onClick={() => removeListing(listing._id)}>Remove</button>
                     </div>
                   </div>
@@ -556,6 +598,9 @@ function OwnerDashboard() {
             </div>
           )}
         </section>
+        {phoneTour && (
+          <PhoneTour listingId={phoneTour.id} title={phoneTour.title} onClose={() => setPhoneTour(null)} />
+        )}
       </>
     );
   }

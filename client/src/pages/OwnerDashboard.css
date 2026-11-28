@@ -212,6 +212,17 @@
   white-space: nowrap;
 }
 
+.odash-room-remove {
+  border: 1px solid #d4dcda;
+  background: #fff;
+  color: #102a32;
+  border-radius: 2px;
+  padding: 8px 12px;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 .odash-pending-banner {
   background: #fff8e1;
   border: 1px solid #ffe082;

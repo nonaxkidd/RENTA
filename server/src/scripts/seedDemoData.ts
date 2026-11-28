@@ -5,6 +5,7 @@ import { Listing } from "../models/Listing";
 import { Notification } from "../models/Notification";
 import { Reservation } from "../models/Reservation";
 import { User } from "../models/User";
+import { encodeEquirectJpeg } from "../utils/equirectJpeg";
 import { saveEncryptedDoc, saveListingPhoto } from "../utils/files";
 
 dotenv.config();
@@ -64,7 +65,7 @@ async function ensureAccount(account: (typeof accounts)[number]) {
 
 async function placeholderUrl() {
   const name = await saveListingPhoto(PNG, "image/png");
-  return `http://localhost:5000/api/v1/media/listings/${name}`;
+  return `/api/v1/media/listings/${name}`;
 }
 
 async function main() {
@@ -130,6 +131,30 @@ async function main() {
     .map((listing) => listing._id);
   if (samplePhotoIds.length > 0) {
     await Listing.updateMany({ _id: { $in: samplePhotoIds } }, { $unset: { panoramaUrl: "", imageUrl: "" } });
+  }
+
+  const width = 512;
+  const height = 256;
+  const interior = (wall: number[], floor: number[]) => (x: number, y: number) => {
+    const across = x / width;
+    const down = y / height;
+    if (down < 0.22) return [240, 236, 226];
+    if (down > 0.74) return floor;
+    const window = across > 0.16 && across < 0.34 && down > 0.32 && down < 0.58;
+    if (window) return across < 0.18 || across > 0.32 || down < 0.34 || down > 0.56 ? [96, 82, 68] : [198, 220, 214];
+    const door = across > 0.62 && across < 0.74 && down > 0.38;
+    if (door) return [104, 76, 54];
+    return wall;
+  };
+  const living = await saveListingPhoto(encodeEquirectJpeg(width, height, interior([214, 198, 176], [176, 132, 86])), "image/jpeg");
+  const bedroom = await saveListingPhoto(encodeEquirectJpeg(width, height, interior([186, 170, 156], [112, 82, 58])), "image/jpeg");
+  const media = (name: string) => `/api/v1/media/listings/${name}`;
+  const rooms = [
+    { label: "Living room", url: media(living) },
+    { label: "Bedroom", url: media(bedroom) },
+  ];
+  for (const listing of listings.slice(0, 2)) {
+    await Listing.updateOne({ _id: listing._id }, { $set: { panoramas: rooms } });
   }
 
   let disapproved = await Listing.findOne({ title: "Demo · Disapproved room", ownerId: owner._id });
