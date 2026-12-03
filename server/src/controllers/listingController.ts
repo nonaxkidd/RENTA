@@ -11,6 +11,7 @@ import { publishedTour } from "./tourController";
 import { imageSize } from "../utils/imageSize";
 import { requireObjectId } from "../utils/params";
 import { notify } from "../services/notify";
+import { runWithTransaction } from "../utils/dbTransaction";
 
 function readCoordinate(value: unknown): number | null {
   const number = typeof value === "number" ? value : Number(value);
@@ -303,20 +304,22 @@ export async function updateListing(req: Request, res: Response) {
       listing.reviewedAt = undefined;
     }
 
-    await listing.save();
-
-    if (returnToReview) {
-      const admins = await User.find({
-        defaultRole: { $in: ["admin", "superadmin"] },
-        status: "active",
-      }).select("_id");
-      await Promise.all(admins.map((admin) => notify(
-        admin._id,
-        "listing_pending_review",
-        "Listing needs review",
-        `${listing.title} was edited and is waiting for approval again.`
-      )));
-    }
+    await runWithTransaction(async (session) => {
+      await listing.save(session ? { session } : undefined);
+      if (returnToReview) {
+        const admins = await User.find({
+          defaultRole: { $in: ["admin", "superadmin"] },
+          status: "active",
+        }).select("_id");
+        await Promise.all(admins.map((admin) => notify(
+          admin._id,
+          "listing_pending_review",
+          "Listing needs review",
+          `${listing.title} was edited and is waiting for approval again.`,
+          session
+        )));
+      }
+    });
 
     res.json({
       listing,
@@ -344,31 +347,34 @@ export async function archiveListing(req: Request, res: Response) {
       });
     }
 
-    listing.archivedAt = new Date();
-    await listing.save();
-
     const openReservations = await Reservation.find({
       unitId: listing._id,
       isActive: true,
       queueStatus: { $in: ["queued", "payment_pending"] },
     });
 
-    for (const reservation of openReservations) {
-      reservation.queueStatus = "cancelled";
-      reservation.isActive = false;
-      reservation.cancellationReason = "The owner removed this listing.";
-      await reservation.save();
-      await Payment.updateMany(
-        { reservationId: reservation._id, status: "pending" },
-        { $set: { status: "cancelled" } }
-      );
-      await notify(
-        reservation.tenantId,
-        "listing_removed",
-        "Listing removed",
-        `${listing.title} was removed. Your reservation was cancelled.`
-      );
-    }
+    await runWithTransaction(async (session) => {
+      listing.archivedAt = new Date();
+      await listing.save(session ? { session } : undefined);
+      for (const reservation of openReservations) {
+        reservation.queueStatus = "cancelled";
+        reservation.isActive = false;
+        reservation.cancellationReason = "The owner removed this listing.";
+        await reservation.save(session ? { session } : undefined);
+        await Payment.updateMany(
+          { reservationId: reservation._id, status: "pending" },
+          { $set: { status: "cancelled" } },
+          session ? { session } : undefined
+        );
+        await notify(
+          reservation.tenantId,
+          "listing_removed",
+          "Listing removed",
+          `${listing.title} was removed. Your reservation was cancelled.`,
+          session
+        );
+      }
+    });
 
     res.json({ message: "Listing removed." });
   } catch (error) {

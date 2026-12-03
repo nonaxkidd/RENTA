@@ -12,6 +12,8 @@ import { gmailSchema, phoneSchema, emailSchema } from "../utils/contact";
 import { decryptText } from "../utils/cryptoDocs";
 import { notify } from "../services/notify";
 import { requireObjectId } from "../utils/params";
+import { runWithTransaction } from "../utils/dbTransaction";
+import { clearVerificationFiles, purgeVerificationFiles } from "../utils/verificationDocs";
 
 type OwnerDecision = "approve" | "revision" | "reject";
 type UserAction = "deactivate" | "reactivate" | "archive" | "restore";
@@ -239,19 +241,23 @@ async function recordAudit(
   targetType: AuditTarget,
   targetId: mongoose.Types.ObjectId | string,
   targetLabel: string,
-  note?: string
+  note?: string,
+  session?: mongoose.ClientSession
 ) {
   const actor = await User.findById(req.auth?.userId);
 
-  await AuditLog.create({
-    actorId: req.auth?.userId,
-    actorName: actor ? `${actor.firstName} ${actor.lastName}` : "Administrator",
-    action,
-    targetType,
-    targetId,
-    targetLabel,
-    note: note || undefined,
-  });
+  await AuditLog.create(
+    [{
+      actorId: req.auth?.userId,
+      actorName: actor ? `${actor.firstName} ${actor.lastName}` : "Administrator",
+      action,
+      targetType,
+      targetId,
+      targetLabel,
+      note: note || undefined,
+    }],
+    session ? { session } : undefined
+  );
 }
 
 /* ---------- STATS ---------- */
@@ -370,9 +376,18 @@ export async function reviewOwner(req: Request, res: Response) {
         .json({ message: "This owner hasn't submitted both documents yet." });
     }
 
-    if (decision === "approve") owner.status = "active";
-    if (decision === "reject") owner.status = "rejected";
-    // "revision" leaves the status as pending and flags the submission
+    if (decision === "approve") {
+      try {
+        await purgeVerificationFiles(owner.verification);
+      } catch (error) {
+        console.error("Failed to delete verification files:", error);
+        return res.status(500).json({ message: "The documents could not be deleted, so the owner was not approved." });
+      }
+      if (owner.verification) clearVerificationFiles(owner.verification);
+      owner.status = "active";
+    } else if (decision === "reject") {
+      owner.status = "rejected";
+    }
 
     if (owner.verification) {
       owner.verification.reviewedAt = new Date();
@@ -380,20 +395,21 @@ export async function reviewOwner(req: Request, res: Response) {
       owner.verification.revisionRequested = decision === "revision";
     }
 
-    await owner.save();
-
-    if (decision === "approve") {
-      await notify(owner._id, "owner_verified", "Account verified", "An administrator verified your owner account.");
-    }
-
-    await recordAudit(
-      req,
-      AUDIT_LABELS[decision],
-      "owner",
-      owner._id,
-      `${owner.firstName} ${owner.lastName} (${owner.email})`,
-      trimmedNote
-    );
+    await runWithTransaction(async (session) => {
+      await owner.save(session ? { session } : undefined);
+      if (decision === "approve") {
+        await notify(owner._id, "owner_verified", "Account verified", "An administrator verified your owner account.", session);
+      }
+      await recordAudit(
+        req,
+        AUDIT_LABELS[decision],
+        "owner",
+        owner._id,
+        `${owner.firstName} ${owner.lastName} (${owner.email})`,
+        trimmedNote,
+        session
+      );
+    });
 
     res.json({ message: "Decision saved.", status: owner.status });
   } catch (error) {
@@ -459,31 +475,35 @@ export async function reviewListing(req: Request, res: Response) {
       listing.verified = false;
     }
 
-    await listing.save();
+    const auditAction = decision === "approve"
+      ? "Approved listing"
+      : decision === "disapprove"
+        ? "Disapproved listing"
+        : "Revoked listing approval";
 
-    if (listing.ownerId) {
-      await notify(
-        listing.ownerId,
-        decision === "approve" ? "listing_approved" : "listing_disapproved",
-        decision === "approve" ? "Listing approved" : "Listing disapproved",
-        decision === "approve"
-          ? `${listing.title} is approved.`
-          : `${listing.title} was disapproved. ${trimmedNote}`
+    await runWithTransaction(async (session) => {
+      await listing.save(session ? { session } : undefined);
+      if (listing.ownerId) {
+        await notify(
+          listing.ownerId,
+          decision === "approve" ? "listing_approved" : "listing_disapproved",
+          decision === "approve" ? "Listing approved" : "Listing disapproved",
+          decision === "approve"
+            ? `${listing.title} is approved.`
+            : `${listing.title} was disapproved. ${trimmedNote}`,
+          session
+        );
+      }
+      await recordAudit(
+        req,
+        auditAction,
+        "listing",
+        listing._id,
+        `${listing.title} (${listing.barangay})`,
+        trimmedNote,
+        session
       );
-    }
-
-    await recordAudit(
-      req,
-      decision === "approve"
-        ? "Approved listing"
-        : decision === "disapprove"
-          ? "Disapproved listing"
-          : "Revoked listing approval",
-      "listing",
-      listing._id,
-      `${listing.title} (${listing.barangay})`,
-      trimmedNote
-    );
+    });
 
     res.json({ message: "Decision saved.", verified: listing.verified });
   } catch (error) {

@@ -46,6 +46,11 @@ export async function readEncryptedDoc(name: string): Promise<Buffer> {
   return decryptBuffer(stored);
 }
 
+export async function deleteEncryptedDoc(name: string) {
+  if (!/^[a-f0-9]{32}$/.test(name)) return;
+  await fs.promises.rm(path.join(PRIVATE_DIR, name), { force: true });
+}
+
 export async function saveTourCapture(buffer: Buffer): Promise<string> {
   await fs.promises.mkdir(CAPTURE_DIR, { recursive: true });
   const name = `${randomBytes(16).toString("hex")}.jpg`;

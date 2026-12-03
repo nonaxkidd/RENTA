@@ -5,6 +5,7 @@ import OwnerVerificationPanel from "../components/OwnerVerificationPanel";
 import BarangayPinMap from "../components/BarangayPinMap";
 import { NotificationList, useNotificationFeed } from "../components/NotificationList";
 import PhoneTour from "../components/PhoneTour";
+import ConfirmDialog from "../components/ConfirmDialog";
 import "./OwnerDashboard.css";
 
 interface RentaUser {
@@ -183,6 +184,22 @@ function OwnerDashboard() {
   }>>([]);
   const [reservationNotes, setReservationNotes] = useState<Record<string, string>>({});
   const [reservationMessage, setReservationMessage] = useState("");
+  const [listingReviews, setListingReviews] = useState<Record<string, {
+    count: number;
+    average: number;
+    reviews: { tenantName: string; rating: number; comment: string }[];
+  }>>({});
+  const [confirm, setConfirm] = useState<{
+    title: string;
+    message: string;
+    tone?: "danger" | "primary";
+    noteRequired?: boolean;
+    confirmLabel?: string;
+    onConfirm: (note: string) => Promise<void>;
+  } | null>(null);
+  const [confirmNote, setConfirmNote] = useState("");
+  const [confirmBusy, setConfirmBusy] = useState(false);
+  const [confirmError, setConfirmError] = useState("");
 
   function getAuthHeaders() {
     const token = localStorage.getItem("renta_token");
@@ -194,10 +211,28 @@ function OwnerDashboard() {
       setLoading(true);
       const response = await api.get("/listings/mine", getAuthHeaders());
       setListings(response.data.listings);
+      await loadListingReviews();
     } catch (err: any) {
       setError(err.response?.data?.message || "Couldn't load your listings.");
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function loadListingReviews() {
+    try {
+      const response = await api.get("/reviews/mine", getAuthHeaders());
+      const map: Record<string, { count: number; average: number; reviews: { tenantName: string; rating: number; comment: string }[] }> = {};
+      for (const row of response.data.listings ?? []) {
+        map[String(row.listingId)] = {
+          count: row.count,
+          average: row.average,
+          reviews: row.reviews ?? [],
+        };
+      }
+      setListingReviews(map);
+    } catch {
+      setListingReviews({});
     }
   }
 
@@ -293,14 +328,20 @@ function OwnerDashboard() {
     setShowForm(true);
   }
 
-  async function removeListing(id: string) {
-    if (!window.confirm("Remove this listing? A paid reservation keeps it listed.")) return;
-    try {
-      await api.delete(`/listings/${id}`, getAuthHeaders());
-      loadMyListings();
-    } catch (err: any) {
-      setError(err.response?.data?.message || "Couldn't remove that listing.");
-    }
+  function promptRemoveListing(id: string) {
+    setConfirmNote("");
+    setConfirmError("");
+    setConfirm({
+      title: "Remove listing",
+      message: "This removes the listing from search. A paid reservation keeps it listed.",
+      tone: "danger",
+      confirmLabel: "Remove",
+      onConfirm: async () => {
+        await api.delete(`/listings/${id}`, getAuthHeaders());
+        setConfirm(null);
+        loadMyListings();
+      },
+    });
   }
 
   async function handleCreateListing(event: React.FormEvent) {
@@ -587,10 +628,22 @@ function OwnerDashboard() {
                     {listing.reviewNote && !listing.verified && (
                       <p className="odash-hint">Disapproval comment: {listing.reviewNote}</p>
                     )}
+                    {listingReviews[listing._id]?.count ? (
+                      <p className="odash-hint">
+                        ★ {listingReviews[listing._id].average} · {listingReviews[listing._id].count} rating(s)
+                      </p>
+                    ) : (
+                      <p className="odash-hint">No ratings yet</p>
+                    )}
+                    {listingReviews[listing._id]?.reviews.slice(0, 2).map((review) => (
+                      <p key={`${listing._id}-${review.tenantName}-${review.comment}`} className="odash-hint">
+                        {review.tenantName}: {review.rating}/5 — {review.comment}
+                      </p>
+                    ))}
                     <div className="odash-listing-actions">
                       <button type="button" className="odash-new-btn odash-listing-action" onClick={() => openEditor(listing)}>Edit</button>
                       <button type="button" className="odash-new-btn odash-listing-action" onClick={() => setPhoneTour({ id: listing._id, title: listing.title })}>Phone tour</button>
-                      <button type="button" className="odash-new-btn odash-listing-action danger" onClick={() => removeListing(listing._id)}>Remove</button>
+                      <button type="button" className="odash-new-btn odash-listing-action danger" onClick={() => promptRemoveListing(listing._id)}>Remove</button>
                     </div>
                   </div>
                 </div>
@@ -605,20 +658,29 @@ function OwnerDashboard() {
     );
   }
 
-  async function decideReservation(id: string, decision: "approve" | "reject") {
-    setReservationMessage("");
-    try {
-      const response = await api.patch(
-        `/reservations/${id}/decision`,
-        { decision, responseNote: reservationNotes[id] || "" },
-        getAuthHeaders()
-      );
-      setReservationMessage(response.data.message);
-      const refreshed = await api.get("/reservations/owner", getAuthHeaders());
-      setReservations(refreshed.data.reservations ?? []);
-    } catch (err: any) {
-      setReservationMessage(err.response?.data?.message || "Couldn't save that decision.");
-    }
+  function promptReservationDecision(id: string, decision: "approve" | "reject") {
+    setConfirmNote(reservationNotes[id] || "");
+    setConfirmError("");
+    setConfirm({
+      title: decision === "approve" ? "Approve reservation" : "Disapprove reservation",
+      message: decision === "approve"
+        ? "The tenant can continue to payment for this listing."
+        : "The tenant will be notified that the request was not approved.",
+      noteRequired: decision === "reject",
+      tone: decision === "reject" ? "danger" : "primary",
+      confirmLabel: decision === "approve" ? "Approve" : "Disapprove",
+      onConfirm: async (note) => {
+        const response = await api.patch(
+          `/reservations/${id}/decision`,
+          { decision, responseNote: note },
+          getAuthHeaders()
+        );
+        setReservationMessage(response.data.message);
+        const refreshed = await api.get("/reservations/owner", getAuthHeaders());
+        setReservations(refreshed.data.reservations ?? []);
+        setConfirm(null);
+      },
+    });
   }
 
   function renderReservationsView() {
@@ -662,10 +724,10 @@ function OwnerDashboard() {
                       }
                     />
                     <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
-                      <button type="button" className="odash-new-btn" onClick={() => decideReservation(reservation._id, "approve")}>
+                      <button type="button" className="odash-new-btn" onClick={() => promptReservationDecision(reservation._id, "approve")}>
                         Approve
                       </button>
-                      <button type="button" className="odash-new-btn" onClick={() => decideReservation(reservation._id, "reject")}>
+                      <button type="button" className="odash-new-btn" onClick={() => promptReservationDecision(reservation._id, "reject")}>
                         Disapprove
                       </button>
                     </div>
@@ -861,6 +923,27 @@ function OwnerDashboard() {
           </div>
         </main>
       </div>
+      <ConfirmDialog
+        open={Boolean(confirm)}
+        title={confirm?.title ?? ""}
+        message={confirm?.message ?? ""}
+        tone={confirm?.tone}
+        confirmLabel={confirm?.confirmLabel}
+        noteRequired={confirm?.noteRequired}
+        note={confirmNote}
+        onNoteChange={confirm?.noteRequired ? setConfirmNote : undefined}
+        busy={confirmBusy}
+        error={confirmError}
+        onCancel={() => !confirmBusy && setConfirm(null)}
+        onConfirm={() => {
+          if (!confirm) return;
+          setConfirmBusy(true);
+          setConfirmError("");
+          void confirm.onConfirm(confirmNote.trim()).catch((err: { response?: { data?: { message?: string } } }) => {
+            setConfirmError(err.response?.data?.message || "That action could not be completed.");
+          }).finally(() => setConfirmBusy(false));
+        }}
+      />
     </div>
   );
 }

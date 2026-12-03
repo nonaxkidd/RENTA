@@ -471,4 +471,34 @@ describe("RENTA API", () => {
     const still = await VirtualTour.findOne({ listingId });
     expect(still?.status).toBe("published");
   });
+
+  it("disapproving a listing leaves the owner account active", async () => {
+    const owner = await makeUser("listing-ban.owner@gmail.com", "owner", "09170001300");
+    const admin = await makeUser("listing-ban.admin@renta.local", "admin", "09170001301");
+    const ownerToken = await login(owner.email);
+    const adminToken = await login(admin.email);
+    const listingId = await listingFor(ownerToken, "Should not ban owner", 2400);
+
+    const disapproved = await request(app)
+      .patch(`/api/v1/admin/listings/${listingId}/review`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ decision: "disapprove", note: "Photo is unclear." });
+    expect(disapproved.status).toBe(200);
+    expect(disapproved.body.verified).toBe(false);
+
+    const storedOwner = await User.findById(owner._id);
+    expect(storedOwner?.status).toBe("active");
+    const storedListing = await Listing.findById(listingId);
+    expect(storedListing?.verified).toBe(false);
+    expect(storedListing?.reviewNote).toBe("Photo is unclear.");
+  });
+
+  it("blocks a normal admin from the audit log", async () => {
+    const admin = await makeUser("audit.guard.admin@renta.local", "admin", "09170001302");
+    const superadmin = await makeUser("audit.guard.super@renta.local", "superadmin", "09170001303");
+    const adminToken = await login(admin.email);
+    const superToken = await login(superadmin.email);
+    expect((await request(app).get("/api/v1/admin/audit").set("Authorization", `Bearer ${adminToken}`)).status).toBe(403);
+    expect((await request(app).get("/api/v1/admin/audit").set("Authorization", `Bearer ${superToken}`)).status).toBe(200);
+  });
 });

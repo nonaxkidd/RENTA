@@ -5,6 +5,7 @@ import { decryptText } from "../utils/cryptoDocs";
 import { readEncryptedDoc, saveEncryptedDoc, sniffFile } from "../utils/files";
 import { AuditLog } from "../models/AuditLog";
 import { routeParam, requireObjectId } from "../utils/params";
+import { verificationDocsReadable } from "../utils/verificationDocs";
 
 type DocKind = "id" | "authority";
 
@@ -130,6 +131,10 @@ export async function readOwnerDocument(req: Request, res: Response) {
 
     const owner = await User.findOne({ _id: id, defaultRole: "owner" });
     if (!owner) return res.status(404).json({ message: "Owner not found." });
+
+    if (owner.status === "active" || !verificationDocsReadable(owner.verification)) {
+      return res.status(404).json({ message: "That document is no longer available." });
+    }
 
     const actor = await User.findById(req.auth?.userId);
     await AuditLog.create({

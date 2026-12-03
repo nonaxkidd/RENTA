@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import api from "../services/api";
+import ConfirmDialog from "../components/ConfirmDialog";
 import { contactFieldError } from "../utils/contact";
 import "./AdminDashboard.css";
 
@@ -525,6 +526,15 @@ function AdminDashboard() {
   const [userFilter, setUserFilter] = useState<UserFilter>("all");
 
   const [reviewTarget, setReviewTarget] = useState<ReviewTarget | null>(null);
+  const [accountConfirm, setAccountConfirm] = useState<{
+    title: string;
+    message: string;
+    action: "deactivate" | "archive";
+    confirmLabel: string;
+  } | null>(null);
+  const [accountConfirmNote, setAccountConfirmNote] = useState("");
+  const [accountConfirmBusy, setAccountConfirmBusy] = useState(false);
+  const [accountConfirmError, setAccountConfirmError] = useState("");
   const [reviewNote, setReviewNote] = useState("");
   const [reviewBusy, setReviewBusy] = useState(false);
   const [reviewError, setReviewError] = useState("");
@@ -578,7 +588,7 @@ function AdminDashboard() {
   );
   const audit = useAdminData<{ entries: AuditEntry[]; total?: number }>(
     auditPath,
-    activeView === "audit" || activeView === "reports"
+    activeView === "audit" && user.role === "superadmin"
   );
 
   const awaitingCount = stats.data?.owners.awaiting_review ?? 0;
@@ -704,13 +714,13 @@ function AdminDashboard() {
     }
   }
 
-  async function changeAccountStatus(id: string, action: "deactivate" | "reactivate" | "archive" | "restore") {
+  async function changeAccountStatus(id: string, action: "deactivate" | "reactivate" | "archive" | "restore", note = editForm.note) {
     setUserBusy(true);
     setUserMessage("");
     try {
       await api.patch(
         `/admin/users/${id}/status`,
-        { action, note: editForm.note },
+        { action, note },
         getAuthHeaders()
       );
       setUserMessage(`Account ${action}d.`);
@@ -999,7 +1009,7 @@ function AdminDashboard() {
                       )}
                     </div>
                     <span className={`adash-pill ${listing.verified ? "good" : "warn"}`}>
-                      {listing.verified ? "Approved" : "Awaiting approval"}
+                      {listing.verified ? "Approved" : listing.reviewNote ? "Disapproved" : "Awaiting approval"}
                     </span>
                     <div className="adash-actions">
                       {listing.verified ? (
@@ -1362,13 +1372,15 @@ function AdminDashboard() {
               expanded={sidebarExpanded}
               onClick={() => setActiveView("reports")}
             />
-            <SidebarItem
-              icon="clipboard"
-              label="Audit log"
-              active={activeView === "audit"}
-              expanded={sidebarExpanded}
-              onClick={() => setActiveView("audit")}
-            />
+            {user.role === "superadmin" && (
+              <SidebarItem
+                icon="clipboard"
+                label="Audit log"
+                active={activeView === "audit"}
+                expanded={sidebarExpanded}
+                onClick={() => setActiveView("audit")}
+              />
+            )}
           </div>
 
           <div className="adash-sidebar-divider" />
@@ -1554,9 +1566,41 @@ function AdminDashboard() {
 
               <div className="adash-user-modal-footer">
                 <div className="adash-user-actions">
-                  <button type="button" className="adash-btn danger" disabled={userBusy} onClick={() => changeAccountStatus(editingId, "deactivate")}>Deactivate</button>
-                  <button type="button" className="adash-btn neutral" disabled={userBusy} onClick={() => changeAccountStatus(editingId, "reactivate")}>Activate</button>
-                  <button type="button" className="adash-btn danger" disabled={userBusy} onClick={() => changeAccountStatus(editingId, "archive")}>Archive</button>
+                  <button
+                    type="button"
+                    className="adash-btn danger"
+                    disabled={userBusy || !editingId}
+                    onClick={() => {
+                      setAccountConfirmNote(editForm.note);
+                      setAccountConfirmError("");
+                      setAccountConfirm({
+                        title: "Deactivate account",
+                        message: "This account cannot sign in until it is activated again.",
+                        action: "deactivate",
+                        confirmLabel: "Deactivate",
+                      });
+                    }}
+                  >
+                    Deactivate
+                  </button>
+                  <button type="button" className="adash-btn neutral" disabled={userBusy || !editingId} onClick={() => editingId && changeAccountStatus(editingId, "reactivate")}>Activate</button>
+                  <button
+                    type="button"
+                    className="adash-btn danger"
+                    disabled={userBusy || !editingId}
+                    onClick={() => {
+                      setAccountConfirmNote(editForm.note);
+                      setAccountConfirmError("");
+                      setAccountConfirm({
+                        title: "Archive account",
+                        message: "Archived accounts stay hidden until they are restored.",
+                        action: "archive",
+                        confirmLabel: "Archive",
+                      });
+                    }}
+                  >
+                    Archive
+                  </button>
                   <button type="button" className="adash-btn neutral" disabled={userBusy} onClick={() => changeAccountStatus(editingId, "restore")}>Restore</button>
                 </div>
                 <div className="adash-modal-actions">
@@ -1570,6 +1614,35 @@ function AdminDashboard() {
           </section>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(accountConfirm) && Boolean(editingId)}
+        title={accountConfirm?.title ?? ""}
+        message={accountConfirm?.message ?? ""}
+        tone="danger"
+        confirmLabel={accountConfirm?.confirmLabel}
+        noteRequired
+        noteLabel="Reason"
+        note={accountConfirmNote}
+        onNoteChange={setAccountConfirmNote}
+        busy={accountConfirmBusy}
+        error={accountConfirmError}
+        onCancel={() => !accountConfirmBusy && setAccountConfirm(null)}
+        onConfirm={() => {
+          if (!accountConfirm || !editingId) return;
+          setAccountConfirmBusy(true);
+          setAccountConfirmError("");
+          void changeAccountStatus(editingId, accountConfirm.action, accountConfirmNote.trim())
+            .then(() => {
+              setAccountConfirm(null);
+              setEditForm((current) => ({ ...current, note: accountConfirmNote.trim() }));
+            })
+            .catch((err: { response?: { data?: { message?: string } } }) => {
+              setAccountConfirmError(err.response?.data?.message || "Couldn't change this account.");
+            })
+            .finally(() => setAccountConfirmBusy(false));
+        }}
+      />
     </div>
   );
 }

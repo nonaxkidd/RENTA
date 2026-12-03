@@ -16,7 +16,7 @@ import {
   markPaymentRefunded,
 } from "../controllers/adminController";
 import { readOwnerDocument } from "../controllers/verificationController";
-import { authenticate, requireRole } from "../middleware/authMiddleware";
+import { authenticate, requireRole, requireSuperadmin } from "../middleware/authMiddleware";
 
 const router = Router();
 
@@ -34,7 +34,7 @@ router.patch("/users/:id", updateUser);
 router.patch("/users/:id/status", setUserStatus);
 router.patch("/users/:id/password", resetUserPassword);
 router.get("/reports", getReports);
-router.get("/audit", getAuditLog);
+router.get("/audit", requireSuperadmin, getAuditLog);
 router.get("/payments", getPayments);
 router.patch("/payments/:id/refund", markPaymentRefunded);
 router.get("/owners/:id/documents/:kind", readOwnerDocument);

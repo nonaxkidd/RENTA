@@ -1,0 +1,83 @@
+.confirm-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 5000;
+  background: rgba(6, 31, 41, 0.72);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+
+.confirm-dialog {
+  width: min(420px, 100%);
+  background: #f5f4ed;
+  color: #061f29;
+  border-radius: 12px;
+  padding: 16px;
+  display: grid;
+  gap: 10px;
+}
+
+.confirm-dialog h3,
+.confirm-dialog p {
+  margin: 0;
+}
+
+.confirm-note {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.confirm-note textarea {
+  font: inherit;
+  border: 1px solid #c9d0cc;
+  border-radius: 8px;
+  padding: 8px;
+  resize: vertical;
+}
+
+.confirm-error {
+  margin: 0;
+  color: #8b2f2f;
+  font-size: 13px;
+}
+
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.confirm-cancel,
+.confirm-submit {
+  border-radius: 999px;
+  padding: 8px 14px;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.confirm-cancel {
+  border: 1px solid #061f29;
+  background: transparent;
+  color: #061f29;
+}
+
+.confirm-submit {
+  border: 1px solid #061f29;
+  background: #061f29;
+  color: #f5f4ed;
+}
+
+.confirm-submit.danger {
+  background: #8b2f2f;
+  border-color: #8b2f2f;
+}
+
+.confirm-submit:disabled,
+.confirm-cancel:disabled {
+  opacity: 0.55;
+  cursor: default;
+}

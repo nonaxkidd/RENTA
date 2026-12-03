@@ -92,3 +92,13 @@ export function requireRole(...roles: UserRole[]) {
     next();
   };
 }
+
+export function requireSuperadmin(req: Request, res: Response, next: NextFunction) {
+  if (!req.auth) {
+    return res.status(401).json({ message: "Authentication required" });
+  }
+  if (req.auth.role !== "superadmin") {
+    return res.status(403).json({ message: "Only a superadmin can do this." });
+  }
+  next();
+}
