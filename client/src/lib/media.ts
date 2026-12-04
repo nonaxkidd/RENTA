@@ -22,7 +22,24 @@ export function mediaUrl(pathOrUrl?: string | null): string | undefined {
   if (typeof pathOrUrl !== "string") return undefined;
   const value = pathOrUrl.trim();
   if (!value) return undefined;
-  if (/^(https?:\/\/|blob:|data:image\/)/i.test(value)) return value;
+  if (/^https?:\/\//i.test(value)) {
+    try {
+      const url = new URL(value);
+      // Older local uploads may have saved localhost:5000 or the Vite dev host
+      // as an absolute URL. Rebase those API paths onto the current app origin
+      // (or the configured API origin) to avoid mixed-content/port mismatches.
+      const isLocalHost = url.hostname === "localhost"
+        || url.hostname === "127.0.0.1"
+        || url.hostname === "::1";
+      if (isLocalHost && url.pathname.startsWith("/api/")) {
+        return `${apiOrigin()}${url.pathname}${url.search}${url.hash}`;
+      }
+      return value;
+    } catch {
+      return undefined;
+    }
+  }
+  if (/^(blob:|data:image\/)/i.test(value)) return value;
   if (/^[a-z][a-z0-9+.-]*:/i.test(value)) return undefined;
   if (value.startsWith("/api/")) return `${apiOrigin()}${value}`;
   return value;
