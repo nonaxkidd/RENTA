@@ -109,7 +109,6 @@ export default function DashboardShell({
   user,
   notificationCount,
   onOpenNotifications,
-  onOpenProfile,
   onOpenSettings,
   onOpenHelp,
   onHome,
@@ -192,7 +191,6 @@ export default function DashboardShell({
 
         <div style={{ marginTop: "auto", paddingTop: 8, borderTop: "1px solid var(--sw-line)" }}>
           <NavButton label={t("common.notifications")} icon="bell" onClick={() => { onOpenNotifications(); setMobileOpen(false); }} badge={notificationCount} />
-          <NavButton label={t("common.myProfile")} icon="user" onClick={() => { onOpenProfile(); setMobileOpen(false); }} />
           <NavButton label={t("common.settings")} icon="settings" onClick={() => { onOpenSettings(); setMobileOpen(false); }} />
           <NavButton label={t("common.helpSupport")} icon="help" onClick={() => { onOpenHelp(); setMobileOpen(false); }} />
           <NavButton label={t("common.logout")} icon="logout" onClick={() => void handleLogout()} />
