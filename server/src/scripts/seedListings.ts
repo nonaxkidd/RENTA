@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 
 import { connectDB } from "../config/db";
 import { Listing } from "../models/Listing";
+import { confirmSeedTarget, SUPERADMIN_HINT } from "./createSuperAdmin";
 
 dotenv.config();
 
@@ -432,6 +433,14 @@ const sampleListings = [
 ];
 
 async function seedListings() {
+  const allowed = await confirmSeedTarget("npm run seed:listings", {
+    warning: "This deletes EVERY listing in that database before it adds the sample listings.",
+  });
+  if (!allowed) {
+    process.exitCode = 1;
+    return;
+  }
+
   try {
     await connectDB();
 
@@ -439,8 +448,10 @@ async function seedListings() {
     await Listing.insertMany(sampleListings);
 
     console.log(`Seeded ${sampleListings.length} listings successfully!`);
+    console.log(SUPERADMIN_HINT);
   } catch (error) {
     console.error("Listing seeding failed:", error);
+    process.exitCode = 1;
   } finally {
     await mongoose.disconnect();
   }

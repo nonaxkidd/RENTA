@@ -1,16 +1,19 @@
 import { useState, useMemo, useEffect, useRef } from "react";
 import type { FormEvent } from "react";
 import { useNavigate, Link } from "react-router-dom";
+import SettingsPage, { type SettingsSectionId } from "./settings/SettingsPage";
 import { MapContainer, TileLayer, Marker, Tooltip } from "react-leaflet";
 import { LockToCalapan } from "../components/BarangayPinMap";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import api from "../services/api";
+import { apiErrorMessage } from "../lib/apiError";
 import { CompareBar, CompareToggle } from "../components/CompareWidgets";
-import { NotificationList, useNotificationFeed } from "../components/NotificationList";
+import { NotificationList } from "../components/NotificationList";
+import { useNotificationFeed } from "../components/useNotificationFeed";
 import type { CompareItem } from "../components/CompareWidgets";
 import "../components/CompareWidgets.css";
-import "./TenantDashboard.css";
+import "./tenantDashboard.css";
 
 interface RentaUser {
   firstName?: string;
@@ -54,7 +57,7 @@ const CAPACITY_OPTIONS = ["Any capacity", "1 person", "2 people", "3+ people"];
 const COMPARE_KEY = "renta_compare";
 const COMPARE_LIMIT = 2;
 
-type ActiveView = "discover" | "saved" | "history" | "reservations" | "notifications" | "account";
+type ActiveView = "discover" | "saved" | "history" | "reservations" | "notifications" | "account" | "settings";
 
 /* ---------- LINE ICONS (hand-built, no external library) ---------- */
 
@@ -98,6 +101,15 @@ function IconBell() {
     </svg>
   );
 }
+function IconSettings() {
+  return (
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="3" />
+      <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.7 1.7-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5v.2h-2.4v-.2a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1L8 17l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H6v-2.4h.9a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9L8 8.6l1.7-1.7.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.5v-.2h2.4v.2a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1 1.7 1.7-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.5 1h.2v2.4h-.2a1.7 1.7 0 0 0-1.5 1z" />
+    </svg>
+  );
+}
+
 function IconUser() {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -224,7 +236,8 @@ function TenantDashboard() {
   const initial = user.firstName ? user.firstName.charAt(0).toUpperCase() : "T";
 
   const [sidebarExpanded, setSidebarExpanded] = useState(false);
-  const [activeView, setActiveView] = useState<ActiveView>("discover");
+  const [activeView, setActiveView] = useState<ActiveView>(() => { const requested = new URLSearchParams(window.location.search).get("view"); return requested === "settings" || requested === "notifications" ? requested : "discover"; });
+  const [settingsSection, setSettingsSection] = useState<SettingsSectionId>(() => (new URLSearchParams(window.location.search).get("section") as SettingsSectionId) || "account");
 
   const [query, setQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState(TYPE_OPTIONS[0]);
@@ -603,8 +616,8 @@ function TenantDashboard() {
       localStorage.setItem("renta_user", JSON.stringify(next));
       setUser(next);
       setAccountMessage(response.data.message || "Profile updated.");
-    } catch (error: any) {
-      setAccountMessage(error.response?.data?.message || "Couldn't update your profile.");
+    } catch (error: unknown) {
+      setAccountMessage(apiErrorMessage(error, "Couldn't update your profile."));
     }
   }
 
@@ -615,8 +628,8 @@ function TenantDashboard() {
       const response = await api.patch("/auth/password", passwordForm, getAuthHeaders());
       setPasswordForm({ currentPassword: "", newPassword: "" });
       setAccountMessage(response.data.message || "Password updated.");
-    } catch (error: any) {
-      setAccountMessage(error.response?.data?.message || "Couldn't change your password.");
+    } catch (error: unknown) {
+      setAccountMessage(apiErrorMessage(error, "Couldn't change your password."));
     }
   }
 
@@ -725,6 +738,7 @@ function TenantDashboard() {
               <IconUser />
               {sidebarExpanded && <span>{user.firstName ?? "Account"}</span>}
             </button>
+            <button className={activeView === "settings" ? "yt-sidebar-item active" : "yt-sidebar-item"} onClick={() => goToView("settings")}><IconSettings />{sidebarExpanded && <span>Settings</span>}</button>
           </div>
 
           <div className="yt-sidebar-divider" />
@@ -978,8 +992,8 @@ function TenantDashboard() {
                               } else {
                                 window.location.assign(checkoutUrl);
                               }
-                            } catch (error: any) {
-                              setReservationMessage(error.response?.data?.message || "Couldn't start payment.");
+                            } catch (error: unknown) {
+                              setReservationMessage(apiErrorMessage(error, "Couldn't start payment."));
                             }
                           }}
                         >
@@ -1035,6 +1049,8 @@ function TenantDashboard() {
               {renderAccountView()}
             </>
           )}
+
+          {activeView === "settings" && <SettingsPage role="tenant" section={settingsSection} onSectionChange={setSettingsSection} onNavigate={goToView} />}
         </main>
       </div>
 

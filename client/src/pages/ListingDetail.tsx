@@ -6,6 +6,7 @@ import { LockToCalapan } from "../components/BarangayPinMap";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import api from "../services/api";
+import { getStoredUser } from "../lib/auth";
 import { hasRoomTour } from "../components/panoramaRooms";
 import type { RoomPanorama } from "../components/panoramaRooms";
 import { hasVirtualTour } from "../components/tourShots";
@@ -59,8 +60,7 @@ function ListingDetail() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
-  const storedUser = localStorage.getItem("renta_user");
-  const user: RentaUser = storedUser ? JSON.parse(storedUser) : {};
+  const user: RentaUser = getStoredUser() ?? {};
   const isTenant = user.role === "tenant";
 
   function goBack() {

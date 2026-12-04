@@ -1,12 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { useNavigate, Link } from "react-router-dom";
+import SettingsPage, { type SettingsSectionId } from "./settings/SettingsPage";
+import UserEditModal from "./admin/UserEditModal";
+import NotificationsPage from "./NotificationsPage";
+import type { Role } from "../lib/auth";
 import api from "../services/api";
-import ConfirmDialog from "../components/ConfirmDialog";
+import { apiErrorMessage } from "../lib/apiError";
 import { contactFieldError } from "../utils/contact";
 import "./AdminDashboard.css";
 
 interface RentaUser {
+  id?: string;
   firstName?: string;
   lastName?: string;
   email?: string;
@@ -22,10 +27,10 @@ type OwnerState =
   | "suspended"
   | "archived";
 
-type ActiveView = "overview" | "owners" | "listings" | "reports" | "users" | "payments" | "audit" | "account";
+type ActiveView = "overview" | "owners" | "listings" | "reports" | "users" | "payments" | "audit" | "account" | "settings" | "notifications";
 type OwnerFilter = OwnerState | "all";
 type ListingFilter = "unverified" | "verified" | "all";
-type UserFilter = "all" | "tenant" | "owner" | "admin" | "superadmin";
+type UserFilter = "all" | "tenant" | "owner";
 type IconName =
   | "menu"
   | "grid"
@@ -33,6 +38,8 @@ type IconName =
   | "building"
   | "chart"
   | "clipboard"
+  | "bell"
+  | "settings"
   | "users"
   | "user"
   | "power";
@@ -92,6 +99,8 @@ interface AdminUser {
   defaultRole: string;
   status: string;
   createdAt: string;
+  lastLoginAt?: string;
+  mustChangePassword?: boolean;
 }
 
 interface AuditEntry {
@@ -233,6 +242,12 @@ const ICON_PATHS: Record<IconName, ReactNode> = {
       <line x1="9" y1="16" x2="15" y2="16" />
     </>
   ),
+  bell: (
+    <>
+      <path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
+      <path d="M10 21h4" />
+    </>
+  ),
   users: (
     <>
       <circle cx="9" cy="8" r="3.5" />
@@ -245,6 +260,12 @@ const ICON_PATHS: Record<IconName, ReactNode> = {
     <>
       <circle cx="12" cy="8" r="4" />
       <path d="M4 20c0-4 4-6 8-6s8 2 8 6" />
+    </>
+  ),
+  settings: (
+    <>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-1.7 1.7-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.03 1.56V20h-2.4v-.2a1.7 1.7 0 0 0-1.03-1.56 1.7 1.7 0 0 0-1.88.34l-.06.06-1.7-1.7.06-.06A1.7 1.7 0 0 0 8.4 15a1.7 1.7 0 0 0-1.56-1.03H6v-2.4h.84A1.7 1.7 0 0 0 8.4 10a1.7 1.7 0 0 0-.34-1.88L8 8.06l1.7-1.7.06.06a1.7 1.7 0 0 0 1.88.34A1.7 1.7 0 0 0 12.67 5.2V5h2.4v.2a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.88-.34l.06-.06 1.7 1.7-.06.06a1.7 1.7 0 0 0-.34 1.88A1.7 1.7 0 0 0 20.9 11h.1v2.4h-.1A1.7 1.7 0 0 0 19.4 15z" />
     </>
   ),
   power: (
@@ -302,36 +323,21 @@ function safeHref(url?: string) {
 }
 
 function useAdminData<T>(path: string, enabled: boolean) {
-  const [data, setData] = useState<T | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [state, setState] = useState<{ key: string; data: T | null; error: string }>({ key: "", data: null, error: "" });
   const [version, setVersion] = useState(0);
+  const requestKey = `${path}::${version}`;
 
   useEffect(() => {
     if (!enabled) return;
-
     let cancelled = false;
-    setLoading(true);
-    setError("");
+    api.get(path, getAuthHeaders())
+      .then((response) => { if (!cancelled) setState({ key: requestKey, data: response.data, error: "" }); })
+      .catch((err: unknown) => { if (!cancelled) setState({ key: requestKey, data: null, error: apiErrorMessage(err, "Couldn't load this data.") }); });
+    return () => { cancelled = true; };
+  }, [path, enabled, version, requestKey]);
 
-    api
-      .get(path, getAuthHeaders())
-      .then((response) => {
-        if (!cancelled) setData(response.data);
-      })
-      .catch((err) => {
-        if (!cancelled) setError(err.response?.data?.message || "Couldn't load this data.");
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [path, enabled, version]);
-
-  return { data, loading, error, reload: () => setVersion((v) => v + 1) };
+  const current = state.key === requestKey;
+  return { data: current ? state.data : null, loading: enabled && !current, error: current ? state.error : "", reload: () => setVersion((v) => v + 1) };
 }
 
 /* ---------- SMALL COMPONENTS ---------- */
@@ -520,21 +526,13 @@ function AdminDashboard() {
   const user: RentaUser = storedUser ? JSON.parse(storedUser) : {};
 
   const [sidebarExpanded, setSidebarExpanded] = useState(false);
-  const [activeView, setActiveView] = useState<ActiveView>("overview");
+  const [activeView, setActiveView] = useState<ActiveView>(() => { const requested = new URLSearchParams(window.location.search).get("view"); return requested === "settings" || requested === "notifications" ? requested : "overview"; });
+  const [settingsSection, setSettingsSection] = useState<SettingsSectionId>(() => (new URLSearchParams(window.location.search).get("section") as SettingsSectionId) || "account");
   const [ownerFilter, setOwnerFilter] = useState<OwnerFilter>("awaiting_review");
   const [listingFilter, setListingFilter] = useState<ListingFilter>("unverified");
   const [userFilter, setUserFilter] = useState<UserFilter>("all");
 
   const [reviewTarget, setReviewTarget] = useState<ReviewTarget | null>(null);
-  const [accountConfirm, setAccountConfirm] = useState<{
-    title: string;
-    message: string;
-    action: "deactivate" | "archive";
-    confirmLabel: string;
-  } | null>(null);
-  const [accountConfirmNote, setAccountConfirmNote] = useState("");
-  const [accountConfirmBusy, setAccountConfirmBusy] = useState(false);
-  const [accountConfirmError, setAccountConfirmError] = useState("");
   const [reviewNote, setReviewNote] = useState("");
   const [reviewBusy, setReviewBusy] = useState(false);
   const [reviewError, setReviewError] = useState("");
@@ -542,6 +540,7 @@ function AdminDashboard() {
   const [auditFrom, setAuditFrom] = useState("");
   const [auditTo, setAuditTo] = useState("");
   const [auditTarget, setAuditTarget] = useState("");
+  const [paymentStatus, setPaymentStatus] = useState("");
   const [showCreateUser, setShowCreateUser] = useState(false);
   const [userForm, setUserForm] = useState({
     firstName: "",
@@ -553,17 +552,6 @@ function AdminDashboard() {
     adminPassword: "",
   });
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [editForm, setEditForm] = useState({
-    firstName: "",
-    lastName: "",
-    email: "",
-    phone: "",
-    newPassword: "",
-    adminPassword: "",
-    note: "",
-    role: "tenant",
-  });
-  const [paymentStatus, setPaymentStatus] = useState("");
   const [userMessage, setUserMessage] = useState("");
   const [userBusy, setUserBusy] = useState(false);
 
@@ -588,7 +576,7 @@ function AdminDashboard() {
   );
   const audit = useAdminData<{ entries: AuditEntry[]; total?: number }>(
     auditPath,
-    activeView === "audit" && user.role === "superadmin"
+    activeView === "audit"
   );
 
   const awaitingCount = stats.data?.owners.awaiting_review ?? 0;
@@ -653,8 +641,8 @@ function AdminDashboard() {
       owners.reload();
       listings.reload();
       audit.reload();
-    } catch (err: any) {
-      setReviewError(err.response?.data?.message || "Couldn't save this decision.");
+    } catch (err: unknown) {
+      setReviewError(apiErrorMessage(err, "Couldn't save this decision."));
     } finally {
       setReviewBusy(false);
     }
@@ -662,76 +650,7 @@ function AdminDashboard() {
 
   function openUserEditor(account: AdminUser) {
     setEditingId(account._id);
-    setEditForm({
-      firstName: account.firstName,
-      lastName: account.lastName,
-      email: account.email,
-      phone: account.phone || "",
-      newPassword: "",
-      adminPassword: "",
-      note: "",
-      role: account.defaultRole,
-    });
     setUserMessage("");
-  }
-
-  async function saveUserEdits() {
-    if (!editingId) return;
-    const problem = contactFieldError(editForm.role, editForm.email, editForm.phone);
-    if (problem) {
-      setUserMessage(problem);
-      return;
-    }
-    setUserBusy(true);
-    setUserMessage("");
-    try {
-      await api.patch(
-        `/admin/users/${editingId}`,
-        {
-          firstName: editForm.firstName,
-          lastName: editForm.lastName,
-          email: editForm.email,
-          phone: editForm.phone,
-          ...(user.role === "superadmin" ? { role: editForm.role } : {}),
-        },
-        getAuthHeaders()
-      );
-      if (editForm.newPassword) {
-        await api.patch(
-          `/admin/users/${editingId}/password`,
-          { newPassword: editForm.newPassword, adminPassword: editForm.adminPassword },
-          getAuthHeaders()
-        );
-      }
-      setUserMessage("Account updated. The password is stored hashed.");
-      setEditingId(null);
-      users.reload();
-      audit.reload();
-    } catch (err: any) {
-      setUserMessage(err.response?.data?.message || "Couldn't update this account.");
-    } finally {
-      setUserBusy(false);
-    }
-  }
-
-  async function changeAccountStatus(id: string, action: "deactivate" | "reactivate" | "archive" | "restore", note = editForm.note) {
-    setUserBusy(true);
-    setUserMessage("");
-    try {
-      await api.patch(
-        `/admin/users/${id}/status`,
-        { action, note },
-        getAuthHeaders()
-      );
-      setUserMessage(`Account ${action}d.`);
-      users.reload();
-      stats.reload();
-      audit.reload();
-    } catch (err: any) {
-      setUserMessage(err.response?.data?.message || "Couldn't change this account.");
-    } finally {
-      setUserBusy(false);
-    }
   }
 
   async function createAccount(event: FormEvent) {
@@ -750,8 +669,8 @@ function AdminDashboard() {
       setUserMessage("User added. The password is stored hashed.");
       users.reload();
       audit.reload();
-    } catch (err: any) {
-      setUserMessage(err.response?.data?.message || "Couldn't add this user.");
+    } catch (err: unknown) {
+      setUserMessage(apiErrorMessage(err, "Couldn't add this user."));
     } finally {
       setUserBusy(false);
     }
@@ -870,7 +789,7 @@ function AdminDashboard() {
 
           return (
             <>
-              <Chips
+              <Chips<OwnerFilter>
                 value={ownerFilter}
                 onChange={setOwnerFilter}
                 options={OWNER_FILTERS.map((f) => ({
@@ -966,7 +885,7 @@ function AdminDashboard() {
 
           return (
             <>
-              <Chips
+              <Chips<ListingFilter>
                 value={listingFilter}
                 onChange={setListingFilter}
                 options={[
@@ -1138,8 +1057,8 @@ function AdminDashboard() {
       await api.patch(`/admin/payments/${id}/refund`, {}, getAuthHeaders());
       payments.reload();
       audit.reload();
-    } catch (err: any) {
-      setUserMessage(err.response?.data?.message || "Couldn't mark this payment refunded.");
+    } catch (err: unknown) {
+      setUserMessage(apiErrorMessage(err, "Couldn't mark this payment refunded."));
     }
   }
 
@@ -1202,8 +1121,6 @@ function AdminDashboard() {
             <select value={userForm.role} onChange={(event) => setUserForm({ ...userForm, role: event.target.value })}>
               <option value="tenant">Tenant</option>
               <option value="owner">Owner</option>
-              {user.role === "superadmin" && <option value="admin">Admin</option>}
-              {user.role === "superadmin" && <option value="superadmin">Superadmin</option>}
             </select>
             <input type="password" placeholder="Password (hashed when saved)" value={userForm.password} onChange={(event) => setUserForm({ ...userForm, password: event.target.value })} required />
             <input type="password" placeholder="Your admin password" value={userForm.adminPassword} onChange={(event) => setUserForm({ ...userForm, adminPassword: event.target.value })} required />
@@ -1216,15 +1133,13 @@ function AdminDashboard() {
 
           return (
             <>
-              <Chips
+              <Chips<UserFilter>
                 value={userFilter}
                 onChange={setUserFilter}
                 options={[
                   { key: "all", label: "All", count: list.length },
                   { key: "tenant", label: "Tenants", count: list.filter((u) => u.defaultRole === "tenant").length },
                   { key: "owner", label: "Owners", count: list.filter((u) => u.defaultRole === "owner").length },
-                  { key: "admin", label: "Admins", count: list.filter((u) => u.defaultRole === "admin").length },
-                  { key: "superadmin", label: "Superadmins", count: list.filter((u) => u.defaultRole === "superadmin").length },
                 ]}
               />
 
@@ -1414,6 +1329,8 @@ function AdminDashboard() {
               expanded={sidebarExpanded}
               onClick={() => setActiveView("account")}
             />
+            <SidebarItem icon="bell" label="Notifications" active={activeView === "notifications"} expanded={sidebarExpanded} onClick={() => setActiveView("notifications")} />
+            <SidebarItem icon="settings" label="Settings" active={activeView === "settings"} expanded={sidebarExpanded} onClick={() => setActiveView("settings")} />
           </div>
 
           <div className="adash-sidebar-section adash-sidebar-bottom">
@@ -1437,6 +1354,8 @@ function AdminDashboard() {
             {activeView === "payments" && renderPaymentsView()}
             {activeView === "audit" && renderAuditView()}
             {activeView === "account" && renderAccountView()}
+            {activeView === "notifications" && <NotificationsPage />}
+            {activeView === "settings" && <SettingsPage role="admin" section={settingsSection} onSectionChange={setSettingsSection} onNavigate={(view) => setActiveView(view as ActiveView)} />}
           </div>
         </main>
       </div>
@@ -1480,169 +1399,26 @@ function AdminDashboard() {
         </div>
       )}
 
-      {activeView === "users" && editingId && (
-        <div
-          className="adash-modal-overlay"
-          onClick={() => {
-            if (!userBusy) setEditingId(null);
+      {activeView === "users" && editingId && users.data?.users.some((account) => account._id === editingId) ? (
+        <UserEditModal
+          account={users.data.users.find((account) => account._id === editingId)!}
+          actor={{ id: user.id ?? "", role: (user.role ?? "admin") as Role }}
+          onClose={() => setEditingId(null)}
+          onSaved={(message) => {
+            setUserMessage(message);
+            setEditingId(null);
+            users.reload();
+            stats.reload();
+            audit.reload();
           }}
-        >
-          <section
-            className="adash-modal adash-user-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="adash-user-modal-title"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="adash-user-modal-header">
-              <div>
-                <p className="adash-eyebrow">USER MANAGEMENT</p>
-                <h3 id="adash-user-modal-title">Edit user account</h3>
-                <p className="adash-modal-target">
-                  Update {editForm.firstName} {editForm.lastName}’s account details and access.
-                </p>
-              </div>
-              <button
-                type="button"
-                className="adash-user-modal-close"
-                onClick={() => setEditingId(null)}
-                disabled={userBusy}
-                aria-label="Close edit user dialog"
-              >
-                ×
-              </button>
-            </div>
+          onOpenOwnSettings={() => {
+            setEditingId(null);
+            setSettingsSection("account");
+            setActiveView("settings");
+          }}
+        />
+      ) : null}
 
-            <form
-              className="adash-user-edit-form"
-              onSubmit={(event) => {
-                event.preventDefault();
-                saveUserEdits();
-              }}
-            >
-              <div className="adash-user-edit-grid">
-                <label>
-                  First name
-                  <input value={editForm.firstName} onChange={(event) => setEditForm({ ...editForm, firstName: event.target.value })} required />
-                </label>
-                <label>
-                  Last name
-                  <input value={editForm.lastName} onChange={(event) => setEditForm({ ...editForm, lastName: event.target.value })} required />
-                </label>
-                <label>
-                  Email address
-                  <input type="email" value={editForm.email} onChange={(event) => setEditForm({ ...editForm, email: event.target.value })} required />
-                </label>
-                <label>
-                  Phone number
-                  <input placeholder="09XXXXXXXXX" value={editForm.phone} onChange={(event) => setEditForm({ ...editForm, phone: event.target.value })} required />
-                </label>
-                {user.role === "superadmin" && (
-                  <label>
-                    Account role
-                    <select value={editForm.role} onChange={(event) => setEditForm({ ...editForm, role: event.target.value })}>
-                      <option value="tenant">Tenant</option>
-                      <option value="owner">Owner</option>
-                      <option value="admin">Admin</option>
-                      <option value="superadmin">Superadmin</option>
-                    </select>
-                  </label>
-                )}
-                <label>
-                  New password <span>(optional)</span>
-                  <input type="password" placeholder="Leave blank to keep current password" value={editForm.newPassword} onChange={(event) => setEditForm({ ...editForm, newPassword: event.target.value })} />
-                </label>
-                <label>
-                  Your admin password <span>(required only for password reset)</span>
-                  <input type="password" placeholder="Confirm your password to reset" value={editForm.adminPassword} onChange={(event) => setEditForm({ ...editForm, adminPassword: event.target.value })} />
-                </label>
-                <label className="adash-user-edit-note">
-                  Reason for deactivation or archive
-                  <input placeholder="Enter a reason when changing account status" value={editForm.note} onChange={(event) => setEditForm({ ...editForm, note: event.target.value })} />
-                </label>
-              </div>
-
-              {userMessage && <p className="adash-modal-error">{userMessage}</p>}
-
-              <div className="adash-user-modal-footer">
-                <div className="adash-user-actions">
-                  <button
-                    type="button"
-                    className="adash-btn danger"
-                    disabled={userBusy || !editingId}
-                    onClick={() => {
-                      setAccountConfirmNote(editForm.note);
-                      setAccountConfirmError("");
-                      setAccountConfirm({
-                        title: "Deactivate account",
-                        message: "This account cannot sign in until it is activated again.",
-                        action: "deactivate",
-                        confirmLabel: "Deactivate",
-                      });
-                    }}
-                  >
-                    Deactivate
-                  </button>
-                  <button type="button" className="adash-btn neutral" disabled={userBusy || !editingId} onClick={() => editingId && changeAccountStatus(editingId, "reactivate")}>Activate</button>
-                  <button
-                    type="button"
-                    className="adash-btn danger"
-                    disabled={userBusy || !editingId}
-                    onClick={() => {
-                      setAccountConfirmNote(editForm.note);
-                      setAccountConfirmError("");
-                      setAccountConfirm({
-                        title: "Archive account",
-                        message: "Archived accounts stay hidden until they are restored.",
-                        action: "archive",
-                        confirmLabel: "Archive",
-                      });
-                    }}
-                  >
-                    Archive
-                  </button>
-                  <button type="button" className="adash-btn neutral" disabled={userBusy} onClick={() => changeAccountStatus(editingId, "restore")}>Restore</button>
-                </div>
-                <div className="adash-modal-actions">
-                  <button type="button" className="adash-btn neutral" onClick={() => setEditingId(null)} disabled={userBusy}>Cancel</button>
-                  <button type="submit" className="adash-btn primary" disabled={userBusy}>
-                    {userBusy ? "Saving…" : "Save changes"}
-                  </button>
-                </div>
-              </div>
-            </form>
-          </section>
-        </div>
-      )}
-
-      <ConfirmDialog
-        open={Boolean(accountConfirm) && Boolean(editingId)}
-        title={accountConfirm?.title ?? ""}
-        message={accountConfirm?.message ?? ""}
-        tone="danger"
-        confirmLabel={accountConfirm?.confirmLabel}
-        noteRequired
-        noteLabel="Reason"
-        note={accountConfirmNote}
-        onNoteChange={setAccountConfirmNote}
-        busy={accountConfirmBusy}
-        error={accountConfirmError}
-        onCancel={() => !accountConfirmBusy && setAccountConfirm(null)}
-        onConfirm={() => {
-          if (!accountConfirm || !editingId) return;
-          setAccountConfirmBusy(true);
-          setAccountConfirmError("");
-          void changeAccountStatus(editingId, accountConfirm.action, accountConfirmNote.trim())
-            .then(() => {
-              setAccountConfirm(null);
-              setEditForm((current) => ({ ...current, note: accountConfirmNote.trim() }));
-            })
-            .catch((err: { response?: { data?: { message?: string } } }) => {
-              setAccountConfirmError(err.response?.data?.message || "Couldn't change this account.");
-            })
-            .finally(() => setAccountConfirmBusy(false));
-        }}
-      />
     </div>
   );
 }

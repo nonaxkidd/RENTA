@@ -13,8 +13,12 @@ import reservationRoutes from "./routes/reservationRoutes";
 import reviewRoutes from "./routes/reviewRoutes";
 import paymentRoutes from "./routes/paymentRoutes";
 import notificationRoutes from "./routes/notificationRoutes";
-import { LISTING_DIR } from "./utils/files";
+import meRoutes from "./routes/meRoutes";
+import settingsRoutes from "./routes/settingsRoutes";
+import superadminRoutes from "./routes/superadminRoutes";
+import { AVATAR_DIR, LISTING_DIR } from "./utils/files";
 import { paymongoWebhook } from "./controllers/paymentController";
+import { startMaintenance } from "./services/maintenance";
 
 import { connectDB } from "./config/db";
 
@@ -91,7 +95,11 @@ app.use("/api/v1/reservations", reservationRoutes);
 app.use("/api/v1/reviews", reviewRoutes);
 app.use("/api/v1/payments", paymentRoutes);
 app.use("/api/v1/notifications", notificationRoutes);
+app.use("/api/v1/me", meRoutes);
+app.use("/api/v1/settings", settingsRoutes);
+app.use("/api/v1/superadmin", superadminRoutes);
 app.use("/api/v1/media/listings", express.static(LISTING_DIR, { index: false, dotfiles: "deny" }));
+app.use("/api/v1/media/avatars", express.static(AVATAR_DIR, { index: false, dotfiles: "deny" }));
 
 app.get("/", (_req, res) => {
   res.send("RENTA Backend is running!");
@@ -127,6 +135,7 @@ function refuseUnsafeProductionConfig() {
 async function startServer() {
   refuseUnsafeProductionConfig();
   await connectDB();
+  startMaintenance();
 
   app.listen(PORT, () => {
     console.log(`RENTA server running at http://localhost:${PORT}`);

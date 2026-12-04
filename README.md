@@ -2,6 +2,8 @@
 
 Long-term rental listings for Calapan City. The React app is in `client`. The API is in `server`.
 
+To put the site online, follow [DEPLOY.md](DEPLOY.md).
+
 ## Gmail App Password setup
 
 OTP email uses Nodemailer and a Gmail App Password. This is not your normal Gmail password.
@@ -21,14 +23,15 @@ OTP email uses Nodemailer and a Gmail App Password. This is not your normal Gmai
 
 ## Local demo accounts
 
-After `server/src/scripts/seedLocalUsers.ts` against the local database:
+`npm run seed:demo` (or `npx tsx src/scripts/seedLocalUsers.ts`), run from `server` against the local database, creates:
 
-- superadmin@renta.local / SuperAdmin12345!
 - admin@renta.local / Admin12345!
 - owner@gmail.com / Owner12345!
 - tenant@gmail.com / Tenant12345!
 
-These accounts are for local demos only.
+These accounts are for local demos only. Their passwords are public.
+
+The seeds never create a super admin. Create your own with `npm run create:superadmin`. See [Super admin & roles](#super-admin--roles).
 
 ## Test checklist
 
@@ -36,8 +39,8 @@ These accounts are for local demos only.
 - Sign in, enter the 6-digit code, and use **Resend code** after the 60 second cooldown.
 - Use **Forgot password**, enter the email, then the code, then a new password. An unknown email gets the same success message.
 - Repeat login or register quickly and confirm the rate-limit message.
-- Sign in as superadmin. Add an admin. Deactivate and restore an admin. A normal admin cannot deactivate, archive, or change the role of an admin, a superadmin, or their own account. The last active superadmin cannot be removed. Blocked attempts appear in the audit log.
-- As an owner, upload an ID and proof of authority (JPEG, PNG, WEBP, or PDF, 5 MB). Confirm an admin can open the file and the audit log records the view. Create a listing with a photo file or a photo URL.
+- Create a super admin with `npm run create:superadmin` and sign in with it. Add an admin. Deactivate and restore that admin. A normal admin cannot deactivate, archive, or change the role of an admin, a superadmin, or their own account. A super admin cannot change another super admin. The last active superadmin cannot be removed. Blocked attempts appear in the audit log.
+- As an owner, upload an ID and proof of authority (JPEG, PNG, WEBP, or PDF, 5 MB). Confirm an admin can open the file before approval, and the audit log records the view. Approve the owner and confirm the files are gone. Create a listing with a photo file or a photo URL.
 - On the landing page, search by title, barangay, and type. Open a listing and click Inside the room when that listing has indoor 360° photos.
 - As a tenant, open **Reservations**, pay the down payment on the local mock page (`PAYMONGO_MOCK=true`), and print the receipt after it is confirmed. The listing stays Available until that payment is confirmed.
 - As an admin, open **Payments**, filter by status, and mark a `needs_refund` payment refunded. The audit log records it.
@@ -63,11 +66,15 @@ Use three terminals. Keep the first one open. Closing it drops the local databas
    Wait until it prints `LOCAL_MONGO_READY`. The URI is `mongodb://127.0.0.1:27018/renta`.
 2. Seed, from `server`:
    `npm run seed:demo`
-   This creates the demo accounts if they are missing, about 12 approved listings with local placeholder photos, one pending owner with documents, one disapproved listing, one reservation in each status, and a few notifications. Running it again does not duplicate those rows.
-3. API, from `server`:
+   This creates the demo accounts if they are missing, about 12 approved listings with local placeholder photos, one pending owner with documents, one disapproved listing, one reservation in each status, and a few notifications. Running it again does not duplicate those rows. It does not create a super admin.
+   Every seed script refuses to run unless `MONGODB_URI` points to `localhost` or `127.0.0.1`.
+3. Super admin, from `server`:
+   `npm run create:superadmin`
+   Answer the prompts. The password needs at least 12 characters with letters and numbers. Run it again whenever the local database starts empty.
+4. API, from `server`:
    `npm run dev`
    It listens on http://localhost:5000.
-4. Client, from `client`:
+5. Client, from `client`:
    `npm run dev`
    The first start creates a local certificate in `client/certs`. That folder is not committed.
    Open https://localhost:5173. The browser warns that the certificate is not trusted. Continue anyway. This is a local development certificate, and the camera on a phone only works on this https address.
@@ -93,8 +100,8 @@ Demo sign-in, local only:
 - tenant@gmail.com / Tenant12345!
 - owner@gmail.com / Owner12345!
 - admin@renta.local / Admin12345!
-- superadmin@renta.local / SuperAdmin12345!
 - Pending owner: demo.pending.owner@gmail.com / Owner12345!
+- Super admin: the account you created with `npm run create:superadmin`
 
 ## Demo script
 
@@ -126,10 +133,50 @@ Admin
 
 Superadmin
 
-1. Sign in as superadmin@renta.local.
-2. Add a user with the admin role. A normal admin cannot do this.
+1. Sign in with the super admin you created with `npm run create:superadmin`.
+2. Open **Admin accounts** and add an admin. A normal admin cannot do this.
 3. Deactivate that admin, then restore the account.
-4. A normal admin still cannot deactivate this superadmin. The last active superadmin cannot be deactivated, archived, or moved to another role.
+4. RENTA uses one root Super Admin. The root account cannot be created from the public registration page or from an Admin dashboard. It is provisioned through the server-console bootstrap command. Admins cannot manage staff accounts, and the root Super Admin cannot be edited or deactivated through another account's controls.
+5. Open **Platform settings**, change a value, and find the change in the **Audit log**.
+
+## Super admin & roles
+
+- No super admin is built into the code or the seeds. Create the first one from `server` with `npm run create:superadmin`. It asks for the name, email, mobile number, and password. The password is typed hidden, twice.
+- The command writes to the database in `MONGODB_URI`. An environment variable wins over `server/.env`. It prints the database host, never the credentials, and asks you to confirm before it writes.
+- For a deploy without a terminal, set `SUPERADMIN_EMAIL`, `SUPERADMIN_FIRST_NAME`, `SUPERADMIN_LAST_NAME`, `SUPERADMIN_PHONE`, and `SUPERADMIN_PASSWORD`, run the same command, then remove them. The command never reads details from arguments.
+- The command refuses to run if a non-archived Super Admin already exists. RENTA intentionally has one root Super Admin; the application does not expose an endpoint or dashboard action to create, promote, demote, deactivate, or archive another Super Admin.
+- Only the root Super Admin creates and manages Admin accounts. It can edit administrator details and permissions, deactivate, reactivate, archive, restore, reset passwords, require password changes, and force sign-out.
+- If the existing database already contains a legacy Super Admin account, do not create a second account or use a public demo credential. Confirm which account is the intended root account before changing the database.
+- Admins manage tenants and owners. They cannot create or change admin or super admin accounts, apart from their own profile and password. Their user list shows tenants and owners only.
+- Admin permissions: `owners.verify`, `listings.review`, `users.manage`, `payments.manage`, `reports.view`, `support.manage`. An admin without a saved list keeps all of them. Only super admins read the audit log.
+- Accounts that an admin creates must change their password at the first sign-in. Turn this off in **Platform settings → Security**.
+- Critical actions ask for confirmation, some also ask for your password, and each one is written to the audit log with a severity.
+
+## Settings & preferences
+
+- Open **Settings** from the account menu or the sidebar. The sections depend on the role.
+- **Account**: name, mobile number, photo, email change with a code sent to the new address, password, and account data export.
+- **Appearance**: light, dark, or the device setting.
+- **Language and region**: English or Filipino, time zone, date format, and time format.
+- **Location**: default barangay and distance unit. Sorting by distance uses the device location only when you turn it on, and the location never leaves the browser.
+- **Notifications**: choose in-app, email, and push, then the categories. Account security notices always arrive. Email needs the Gmail settings. Push needs the VAPID keys from `npm run vapid:generate` and the browser's permission.
+- **Privacy and security**: active sessions, sign out other devices, recent sign-in history, a JSON download of your data, and requests to deactivate or delete the account. Account deactivation/deletion requests require administrator review and do not immediately change account status.
+- **Accessibility**: reduced motion, font size, compact density, stronger focus outlines, and optional keyboard shortcuts.
+- Preferences are saved to your account on the server, so they follow you to another device. The browser keeps a copy in `renta_prefs` only so the page does not flash before the server answers.
+- Super admins also get **Platform settings**: branding, reservations, upload limits, listing and document checks, account inactivity, notifications with a site-wide announcement, and security. Security and inactivity changes ask for your password. Every change is written to the audit log.
+
+## Security notes
+
+- **Legacy Super Admin records.** Older local databases or manual test data may contain Super Admin records created before the single-root policy. Do not use public demo credentials. Inspect the database and confirm the intended root account before migration; the current bootstrap command deliberately refuses to create a second non-archived Super Admin.
+- Seed scripts run only against `localhost` or `127.0.0.1`. `--allow-remote` (for example `npm run seed:demo -- --allow-remote`) overrides that after a loud warning. Seeds never create a super admin, and the demo passwords above are public.
+- `npm run create:superadmin` never takes details as arguments. Remove the `SUPERADMIN_*` values after a headless run.
+- Owner ID and proof-of-authority files are deleted when the owner is approved. Nobody can open them after that.
+- Only super admins can read the audit log.
+- Never commit `server/.env`.
+
+## Deploy
+
+[DEPLOY.md](DEPLOY.md) covers Vercel: both projects, every environment variable, MongoDB Atlas network access, and creating the first super admin against Atlas from a laptop.
 
 ## Troubleshooting
 
@@ -140,4 +187,7 @@ Superadmin
 - Phone camera stays on "Opening the camera": the page is still on `http://`, or the certificate warning was not accepted. Open the https Network address and allow camera access when the browser asks.
 - Gmail app password: OTP mail needs `GMAIL_USER` and a Google App Password in `server/.env`, not the normal Gmail password. See the setup steps above. Local testing can set `OTP_LOG_CODE=true` and read the code in the API console.
 - PayMongo test keys: real checkout needs `PAYMONGO_SECRET_KEY` and `PAYMONGO_WEBHOOK_SECRET` from the PayMongo test dashboard. For the demo, set `PAYMONGO_MOCK=true` and use the local Pay page. Production refuses to start with the mock turned on.
-- Data lost when localMongo stops: the database on port `27018` lives only in that process. Stop it and the listings, users, and payments are gone. Start it again and run `npm run seed:demo`.
+- Data lost when localMongo stops: the database on port `27018` lives only in that process. Stop it and the listings, users, and payments are gone. Start it again, run `npm run seed:demo`, then `npm run create:superadmin`.
+- Seed says `Refused. MONGODB_URI points to ...`: the seed scripts only write to a local database. Point `MONGODB_URI` at `127.0.0.1`, or read the security notes before you use `--allow-remote`.
+- `create:superadmin` says there is no terminal for the prompts: Git Bash's default window hides the terminal from Node. Use PowerShell, cmd, or Windows Terminal, or set the `SUPERADMIN_*` values.
+- `create:superadmin` refuses because an active super admin exists: sign in as that super admin and add one from **Admin accounts**. Use `--recovery` only when nobody can sign in.

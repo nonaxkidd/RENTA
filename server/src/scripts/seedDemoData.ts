@@ -1,12 +1,14 @@
 import bcrypt from "bcryptjs";
 import dotenv from "dotenv";
 import mongoose from "mongoose";
+import { connectDB } from "../config/db";
 import { Listing } from "../models/Listing";
 import { Notification } from "../models/Notification";
 import { Reservation } from "../models/Reservation";
 import { User } from "../models/User";
 import { encodeEquirectJpeg } from "../utils/equirectJpeg";
 import { saveEncryptedDoc, saveListingPhoto } from "../utils/files";
+import { confirmSeedTarget, SUPERADMIN_HINT } from "./createSuperAdmin";
 
 dotenv.config();
 
@@ -15,8 +17,8 @@ const PNG = Buffer.from(
   "base64"
 );
 
+// Local demos only: these passwords are published in the README. Seeds never create a super admin.
 const accounts = [
-  { firstName: "RENTA", lastName: "Superadmin", email: "superadmin@renta.local", password: "SuperAdmin12345!", role: "superadmin" as const, phone: "09170000001" },
   { firstName: "RENTA", lastName: "Administrator", email: "admin@renta.local", password: "Admin12345!", role: "admin" as const, phone: "09170000002" },
   { firstName: "Maria", lastName: "Santos", email: "owner@gmail.com", password: "Owner12345!", role: "owner" as const, phone: "09170000003" },
   { firstName: "Juan", lastName: "Dela Cruz", email: "tenant@gmail.com", password: "Tenant12345!", role: "tenant" as const, phone: "09181234567" },
@@ -69,8 +71,11 @@ async function placeholderUrl() {
 }
 
 async function main() {
-  if (!process.env.MONGODB_URI) throw new Error("MONGODB_URI is missing from .env");
-  await mongoose.connect(process.env.MONGODB_URI);
+  if (!(await confirmSeedTarget("npm run seed:demo"))) {
+    process.exitCode = 1;
+    return;
+  }
+  await connectDB();
 
   const users = [];
   for (const account of accounts) users.push(await ensureAccount(account));
@@ -214,6 +219,7 @@ async function main() {
   }
 
   console.log(`Demo data ready. Approved listings: ${listings.length}. Disapproved: ${disapproved.title}. Pending owner: ${pending.email}.`);
+  console.log(SUPERADMIN_HINT);
   await mongoose.disconnect();
 }
 
