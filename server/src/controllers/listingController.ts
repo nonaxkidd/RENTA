@@ -340,43 +340,47 @@ export async function archiveListing(req: Request, res: Response) {
     const listing = await Listing.findOne({ _id: id, ownerId: req.auth?.userId, archivedAt: null });
     if (!listing) return res.status(404).json({ message: "Listing not found." });
 
-    const paidReservation = await Reservation.exists({ unitId: listing._id, queueStatus: "confirmed" });
-    if (paidReservation) {
-      return res.status(409).json({
-        message: "This listing has a paid reservation. It stays listed until that reservation is resolved.",
-      });
-    }
-
-    const openReservations = await Reservation.find({
+    const activeReservations = await Reservation.find({
       unitId: listing._id,
       isActive: true,
-      queueStatus: { $in: ["queued", "payment_pending"] },
+      queueStatus: { $in: ["queued", "payment_pending", "confirmed"] },
     });
 
     await runWithTransaction(async (session) => {
       listing.archivedAt = new Date();
+      listing.available = true;
       await listing.save(session ? { session } : undefined);
-      for (const reservation of openReservations) {
+
+      for (const reservation of activeReservations) {
         reservation.queueStatus = "cancelled";
         reservation.isActive = false;
-        reservation.cancellationReason = "The owner removed this listing.";
+        reservation.cancellationReason = "The owner removed this listing. Any completed payment requires refund handling.";
         await reservation.save(session ? { session } : undefined);
         await Payment.updateMany(
           { reservationId: reservation._id, status: "pending" },
           { $set: { status: "cancelled" } },
           session ? { session } : undefined
         );
+        await Payment.updateMany(
+          { reservationId: reservation._id, status: "paid" },
+          { $set: { status: "needs_refund", note: "Listing removed by owner. Refund handling is required." } },
+          session ? { session } : undefined
+        );
         await notify(
           reservation.tenantId,
           "listing_removed",
           "Listing removed",
-          `${listing.title} was removed. Your reservation was cancelled.`,
+          `${listing.title} was removed by the owner. Your reservation was cancelled. Contact RENTA about any completed payment.`,
           session
         );
       }
     });
 
-    res.json({ message: "Listing removed." });
+    res.json({
+      message: activeReservations.some((reservation) => reservation.queueStatus === "confirmed")
+        ? "Listing removed. Active reservations were cancelled and completed payments were flagged for refund handling."
+        : "Listing removed. Active reservations and pending payments were cancelled.",
+    });
   } catch (error) {
     console.error("Failed to remove listing:", error);
     res.status(500).json({ message: "Failed to remove listing." });

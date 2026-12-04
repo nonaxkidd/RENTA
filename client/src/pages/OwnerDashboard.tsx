@@ -195,6 +195,7 @@ function OwnerDashboard() {
     queueStatus: string;
     occupants: number;
     intendedMoveIn: string;
+    requestedMoveOut?: string;
     notes?: string;
     queuePosition?: number | null;
     tenantId?: { firstName?: string; lastName?: string; email?: string };
@@ -359,7 +360,7 @@ function OwnerDashboard() {
     setConfirmError("");
     setConfirm({
       title: "Remove listing",
-      message: "This removes the listing from search. A paid reservation keeps it listed.",
+      message: "Remove this listing from Discover and search? All active reservations will be cancelled. Any completed payment will be flagged for refund handling. Reservation history will be kept.",
       tone: "danger",
       confirmLabel: "Remove",
       onConfirm: async () => {
@@ -735,7 +736,7 @@ function OwnerDashboard() {
                   {reservation.tenantId?.firstName} {reservation.tenantId?.lastName} · {reservation.tenantId?.email}
                 </p>
                 <p>
-                  Move-in {new Date(reservation.intendedMoveIn).toLocaleDateString()} · {reservation.occupants} occupant(s) · {reservation.queueStatus}
+                  Move-in {new Date(reservation.intendedMoveIn).toLocaleDateString()} · Move-out {reservation.requestedMoveOut ? new Date(reservation.requestedMoveOut).toLocaleDateString() : "Not set"} · {reservation.occupants} occupant(s) · {reservation.queueStatus}
                   {reservation.queuePosition ? ` · queue #${reservation.queuePosition}` : ""}
                 </p>
                 {reservation.notes && <p className="odash-hint">{reservation.notes}</p>}
