@@ -6,7 +6,7 @@ export type IconName =
   | "clipboard" | "list" | "star" | "door" | "lock" | "key" | "bed" | "layers" | "check" | "checkCircle"
   | "alert" | "info" | "chevronDown" | "chevronRight" | "chevronLeft" | "plus" | "edit" | "trash" | "download" | "upload"
   | "globe" | "sun" | "moon" | "monitor" | "eye" | "eyeOff" | "mail" | "phone" | "mapPin" | "wifiOff"
-  | "refresh" | "lifebuoy" | "sliders" | "activity" | "payments" | "inbox" | "crown" | "external";
+  | "refresh" | "lifebuoy" | "sliders" | "activity" | "payments" | "inbox" | "crown" | "external" | "smartphone";
 
 export interface IconProps {
   name: IconName;
@@ -135,6 +135,7 @@ const ICONS: Record<IconName, readonly string[]> = {
   ],
   mail: [rect(2, 4, 20, 16, 2), poly("22 6 12 13 2 6")],
   phone: [rect(6, 2, 12, 20, 2), "M11 18h2"],
+  smartphone: [rect(5, 2, 14, 20, 2), "M9 18h6"],
   mapPin: ["M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z", circle(12, 10, 3)],
   wifiOff: [
     "M1 1l22 22",
@@ -181,6 +182,7 @@ const ICONS: Record<IconName, readonly string[]> = {
 };
 
 export function Icon({ name, size = 20, className, title }: IconProps) {
+  const paths = ICONS[name] ?? ICONS.help;
   return (
     <svg
       className={className ? `sw-icon ${className}` : "sw-icon"}
@@ -198,7 +200,7 @@ export function Icon({ name, size = 20, className, title }: IconProps) {
       aria-label={title}
     >
       {title ? <title>{title}</title> : null}
-      {ICONS[name].map((d) => (
+      {paths.map((d) => (
         <path key={d} d={d} />
       ))}
     </svg>

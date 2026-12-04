@@ -1322,13 +1322,6 @@ function AdminDashboard() {
 
           <div className="adash-sidebar-section">
             {sidebarExpanded && <span className="adash-sidebar-label">You</span>}
-            <SidebarItem
-              icon="user"
-              label={user.firstName ?? "Account"}
-              active={activeView === "account"}
-              expanded={sidebarExpanded}
-              onClick={() => setActiveView("account")}
-            />
             <SidebarItem icon="bell" label="Notifications" active={activeView === "notifications"} expanded={sidebarExpanded} onClick={() => setActiveView("notifications")} />
             <SidebarItem icon="settings" label="Settings" active={activeView === "settings"} expanded={sidebarExpanded} onClick={() => setActiveView("settings")} />
           </div>

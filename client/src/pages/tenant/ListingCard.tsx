@@ -1,6 +1,6 @@
 // A listing card that opens the listing and carries the compare toggle beside the link
 // (a button may not sit inside an <a>).
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { CompareToggle } from "../../components/CompareWidgets";
 import { Icon } from "../../components/shell/icons";
@@ -22,12 +22,17 @@ export interface ListingCardProps {
 export default function ListingCard({ listing, from, compareSelected, compareDisabled, onToggleCompare, note }: ListingCardProps) {
   const { t, formatCurrency, formatNumber } = useI18n();
   const photo = mediaUrl(listing.imageUrl);
+  const [imageFailed, setImageFailed] = useState(false);
 
   return (
     <article className="tn-card">
       <Link to={`/listings/${listing._id}`} state={{ from }} className="tn-card__link">
         <div className="tn-card__media">
-          {photo ? <img src={photo} alt="" loading="lazy" /> : <Icon name="building" size={32} className="tn-card__placeholder" />}
+          {photo && !imageFailed ? (
+            <img src={photo} alt={`${listing.title} property`} loading="lazy" onError={() => setImageFailed(true)} />
+          ) : (
+            <Icon name="building" size={32} className="tn-card__placeholder" />
+          )}
           <div className="tn-card__tags">
             {listing.verified && (
               <span className="sw-badge sw-badge--success">
