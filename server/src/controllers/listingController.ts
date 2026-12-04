@@ -345,6 +345,7 @@ export async function archiveListing(req: Request, res: Response) {
       isActive: true,
       queueStatus: { $in: ["queued", "payment_pending", "confirmed"] },
     });
+    const hasConfirmedReservation = activeReservations.some((reservation) => reservation.queueStatus === "confirmed");
 
     await runWithTransaction(async (session) => {
       listing.archivedAt = new Date();
@@ -377,7 +378,7 @@ export async function archiveListing(req: Request, res: Response) {
     });
 
     res.json({
-      message: activeReservations.some((reservation) => reservation.queueStatus === "confirmed")
+      message: hasConfirmedReservation
         ? "Listing removed. Active reservations were cancelled and completed payments were flagged for refund handling."
         : "Listing removed. Active reservations and pending payments were cancelled.",
     });

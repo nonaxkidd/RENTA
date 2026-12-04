@@ -218,7 +218,7 @@ describe("RENTA API", () => {
     const reserved = await request(app)
       .post(`/api/v1/reservations/listings/${listingId}`)
       .set("Authorization", `Bearer ${tenantToken}`)
-      .send({ intendedMoveIn: moveIn, occupants: 1 });
+      .send({ intendedMoveIn: moveIn, requestedMoveOut: new Date(new Date(moveIn).getTime() + 180 * 24 * 60 * 60 * 1000).toISOString(), occupants: 1 });
     expect(reserved.status).toBe(201);
     const reservationId = reserved.body.reservation._id as string;
 
@@ -261,8 +261,8 @@ describe("RENTA API", () => {
     const listingId = await listingFor(ownerToken, "Refund room", 2800);
     await request(app).patch(`/api/v1/admin/listings/${listingId}/review`).set("Authorization", `Bearer ${adminToken}`).send({ decision: "approve" });
 
-    const firstReserve = await request(app).post(`/api/v1/reservations/listings/${listingId}`).set("Authorization", `Bearer ${firstToken}`).send({ intendedMoveIn: moveIn, occupants: 1 });
-    const secondReserve = await request(app).post(`/api/v1/reservations/listings/${listingId}`).set("Authorization", `Bearer ${secondToken}`).send({ intendedMoveIn: moveIn, occupants: 1 });
+    const firstReserve = await request(app).post(`/api/v1/reservations/listings/${listingId}`).set("Authorization", `Bearer ${firstToken}`).send({ intendedMoveIn: moveIn, requestedMoveOut: new Date(new Date(moveIn).getTime() + 180 * 24 * 60 * 60 * 1000).toISOString(), occupants: 1 });
+    const secondReserve = await request(app).post(`/api/v1/reservations/listings/${listingId}`).set("Authorization", `Bearer ${secondToken}`).send({ intendedMoveIn: moveIn, requestedMoveOut: new Date(new Date(moveIn).getTime() + 180 * 24 * 60 * 60 * 1000).toISOString(), occupants: 1 });
     const firstId = firstReserve.body.reservation._id as string;
     const secondId = secondReserve.body.reservation._id as string;
 
@@ -302,7 +302,7 @@ describe("RENTA API", () => {
     const reserved = await request(app)
       .post(`/api/v1/reservations/listings/${listingId}`)
       .set("Authorization", `Bearer ${tenantToken}`)
-      .send({ intendedMoveIn: moveIn, occupants: 1 });
+      .send({ intendedMoveIn: moveIn, requestedMoveOut: new Date(new Date(moveIn).getTime() + 180 * 24 * 60 * 60 * 1000).toISOString(), occupants: 1 });
     const reservationId = reserved.body.reservation._id as string;
     await request(app).patch(`/api/v1/reservations/${reservationId}/decision`).set("Authorization", `Bearer ${ownerToken}`).send({ decision: "approve" });
     const checkout = await request(app).post("/api/v1/payments/checkout").set("Authorization", `Bearer ${tenantToken}`).send({ reservationId });
@@ -363,11 +363,11 @@ describe("RENTA API", () => {
     const reserveUnverified = await request(app)
       .post(`/api/v1/reservations/listings/${unverifiedId}`)
       .set("Authorization", `Bearer ${tenantToken}`)
-      .send({ intendedMoveIn: moveIn, occupants: 1 });
+      .send({ intendedMoveIn: moveIn, requestedMoveOut: new Date(new Date(moveIn).getTime() + 180 * 24 * 60 * 60 * 1000).toISOString(), occupants: 1 });
     const reservePending = await request(app)
       .post(`/api/v1/reservations/listings/${pendingId}`)
       .set("Authorization", `Bearer ${tenantToken}`)
-      .send({ intendedMoveIn: moveIn, occupants: 1 });
+      .send({ intendedMoveIn: moveIn, requestedMoveOut: new Date(new Date(moveIn).getTime() + 180 * 24 * 60 * 60 * 1000).toISOString(), occupants: 1 });
     expect(reserveUnverified.status).toBe(409);
     expect(reservePending.status).toBe(409);
   });
@@ -384,7 +384,7 @@ describe("RENTA API", () => {
     const reserved = await request(app)
       .post(`/api/v1/reservations/listings/${listingId}`)
       .set("Authorization", `Bearer ${tenantToken}`)
-      .send({ intendedMoveIn: moveIn, occupants: 1 });
+      .send({ intendedMoveIn: moveIn, requestedMoveOut: new Date(new Date(moveIn).getTime() + 180 * 24 * 60 * 60 * 1000).toISOString(), occupants: 1 });
     const reservationId = reserved.body.reservation._id as string;
     const approved = await request(app)
       .patch(`/api/v1/reservations/${reservationId}/decision`)
@@ -415,7 +415,7 @@ describe("RENTA API", () => {
     const reserved = await request(app)
       .post(`/api/v1/reservations/listings/${listingId}`)
       .set("Authorization", `Bearer ${tenantToken}`)
-      .send({ intendedMoveIn: moveIn, occupants: 1 });
+      .send({ intendedMoveIn: moveIn, requestedMoveOut: new Date(new Date(moveIn).getTime() + 180 * 24 * 60 * 60 * 1000).toISOString(), occupants: 1 });
     const reservationId = reserved.body.reservation._id as string;
     await request(app).patch(`/api/v1/reservations/${reservationId}/decision`).set("Authorization", `Bearer ${ownerToken}`).send({ decision: "approve" });
     const checkout = await request(app).post("/api/v1/payments/checkout").set("Authorization", `Bearer ${tenantToken}`).send({ reservationId });
