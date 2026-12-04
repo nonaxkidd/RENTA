@@ -16,7 +16,7 @@ import notificationRoutes from "./routes/notificationRoutes";
 import meRoutes from "./routes/meRoutes";
 import settingsRoutes from "./routes/settingsRoutes";
 import superadminRoutes from "./routes/superadminRoutes";
-import { AVATAR_DIR, LISTING_DIR } from "./utils/files";
+import mediaRoutes from "./routes/mediaRoutes";
 import { paymongoWebhook } from "./controllers/paymentController";
 import { startMaintenance } from "./services/maintenance";
 
@@ -98,8 +98,8 @@ app.use("/api/v1/notifications", notificationRoutes);
 app.use("/api/v1/me", meRoutes);
 app.use("/api/v1/settings", settingsRoutes);
 app.use("/api/v1/superadmin", superadminRoutes);
-app.use("/api/v1/media/listings", express.static(LISTING_DIR, { index: false, dotfiles: "deny" }));
-app.use("/api/v1/media/avatars", express.static(AVATAR_DIR, { index: false, dotfiles: "deny" }));
+// Serve listing photos and avatars from local disk or MongoDB GridFS.
+app.use("/api/v1/media", mediaRoutes);
 
 app.get("/", (_req, res) => {
   res.send("RENTA Backend is running!");
