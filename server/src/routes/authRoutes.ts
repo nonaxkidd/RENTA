@@ -10,8 +10,16 @@ import {
   resetPassword,
   updateProfile,
   changePassword,
+  getMe,
+  logout,
+  requestEmailChange,
+  confirmEmailChange,
+  listSessions,
+  revokeOwnSession,
+  revokeOtherSessions,
+  loginHistory,
 } from "../controllers/authControllers";
-import { authenticate, requireRole } from "../middleware/authMiddleware";
+import { authenticate } from "../middleware/authMiddleware";
 
 const router = Router();
 
@@ -37,7 +45,15 @@ router.post("/verify-otp", limit("RATE_LIMIT_VERIFY_OTP", 10, 100), verifyOtp);
 router.post("/resend-otp", limit("RATE_LIMIT_RESEND_OTP", 5, 100), resendOtp);
 router.post("/forgot-password", limit("RATE_LIMIT_FORGOT_PASSWORD", 5, 100), forgotPassword);
 router.post("/reset-password", limit("RATE_LIMIT_RESET_PASSWORD", 8, 100), resetPassword);
-router.patch("/me", authenticate, requireRole("tenant"), updateProfile);
-router.patch("/password", authenticate, requireRole("tenant"), changePassword);
+router.get("/me", authenticate, getMe);
+router.patch("/me", authenticate, updateProfile);
+router.post("/logout", authenticate, logout);
+router.patch("/password", authenticate, changePassword);
+router.post("/email-change/request", authenticate, requestEmailChange);
+router.post("/email-change/confirm", authenticate, confirmEmailChange);
+router.get("/sessions", authenticate, listSessions);
+router.delete("/sessions/:sid", authenticate, revokeOwnSession);
+router.post("/sessions/others", authenticate, revokeOtherSessions);
+router.get("/login-history", authenticate, loginHistory);
 
 export default router;

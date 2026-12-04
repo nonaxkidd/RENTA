@@ -11,6 +11,7 @@ import { Payment } from "../models/Payment";
 import { gmailSchema, phoneSchema, emailSchema } from "../utils/contact";
 import { decryptText } from "../utils/cryptoDocs";
 import { notify } from "../services/notify";
+import { getPlatformSettings } from "../services/platformSettings";
 import { requireObjectId } from "../utils/params";
 import { runWithTransaction } from "../utils/dbTransaction";
 import { clearVerificationFiles, purgeVerificationFiles } from "../utils/verificationDocs";
@@ -70,7 +71,7 @@ const createUserSchema = z
     lastName: z.string().trim().min(1, "Last name is required.").max(60, "Last name is too long."),
     email: emailSchema,
     phone: phoneSchema,
-    role: z.enum(["tenant", "owner", "admin", "superadmin"], { message: "Choose a role." }),
+    role: z.enum(["tenant", "owner", "admin"], { message: "Choose a role." }),
     password: z
       .string()
       .min(8, "Password must be at least 8 characters.")
@@ -92,7 +93,12 @@ const updateUserSchema = z.object({
   lastName: z.string().trim().min(1, "Last name is required.").max(60, "Last name is too long."),
   email: emailSchema,
   phone: phoneSchema,
-  role: z.enum(["tenant", "owner", "admin", "superadmin"]).optional(),
+  role: z.enum(["tenant", "owner", "admin"]).optional(),
+  statusAction: z.enum(["deactivate", "reactivate", "archive", "restore"]).optional(),
+  statusNote: z.string().trim().max(500, "Reason is too long.").optional(),
+  newPassword: z.string().min(8, "Password must be at least 8 characters.").max(72, "Password can be at most 72 characters.").optional(),
+  requirePasswordChange: z.boolean().optional(),
+  actorPassword: z.string().max(72).optional(),
 });
 
 const resetPasswordSchema = z.object({
@@ -226,7 +232,7 @@ async function guardAccountChange(
       _id: { $ne: target._id },
     });
     if (others === 0) {
-      const reason = "This is the last active superadmin. Create another one first.";
+      const reason = "The root Super Admin account cannot be deactivated or archived through user management.";
       await blockAccountChange(req, target, reason);
       return reason;
     }
@@ -514,10 +520,11 @@ export async function reviewListing(req: Request, res: Response) {
 
 /* ---------- USER MANAGEMENT ---------- */
 
-export async function getUsers(_req: Request, res: Response) {
+export async function getUsers(req: Request, res: Response) {
   try {
-    const users = await User.find()
-      .select("firstName lastName email phone defaultRole status createdAt archivedAt")
+    const query = req.auth?.role === "superadmin" ? User.find() : User.find({ defaultRole: { $in: ["tenant", "owner"] } });
+    const users = await query
+      .select("firstName lastName email phone defaultRole status createdAt archivedAt lastLoginAt mustChangePassword")
       .sort({ createdAt: -1 })
       .limit(500)
       .lean();
@@ -594,77 +601,106 @@ export async function updateUser(req: Request, res: Response) {
   try {
     const id = requireObjectId(req, res, "id");
     if (!id) return;
-
     const parsed = updateUserSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: firstIssue(parsed.error) });
 
-    if (!parsed.success) {
-      return res.status(400).json({ message: firstIssue(parsed.error) });
-    }
-
-    const { firstName, lastName, email, phone, role } = parsed.data;
-
+    const input = parsed.data;
     const target = await User.findById(id);
+    if (!target) return res.status(404).json({ message: "User not found." });
 
-    if (!target) {
-      return res.status(404).json({ message: "User not found." });
-    }
-
-    const blocked = await guardAccountChange(req, target, role && role !== target.defaultRole ? "role" : "edit", role);
-    if (blocked) {
-      return res.status(403).json({ message: blocked });
-    }
-
-    const nextRole = role ?? target.defaultRole;
-    if ((nextRole === "tenant" || nextRole === "owner") && !gmailSchema.safeParse(email).success) {
+    const nextRole = input.role ?? target.defaultRole;
+    if (nextRole === "superadmin") return res.status(403).json({ message: "The root Super Admin role cannot be assigned through user management." });
+    if ((nextRole === "tenant" || nextRole === "owner") && !gmailSchema.safeParse(input.email).success) {
       return res.status(400).json({ message: "Owners and tenants must use a Gmail address (name@gmail.com)." });
     }
 
-    if (target.status === "archived") {
+    const roleChanged = Boolean(input.role && input.role !== target.defaultRole);
+    const statusAction = input.statusAction;
+    if (target.status === "archived" && statusAction !== "restore") {
       return res.status(400).json({ message: "Restore this account before editing it." });
     }
+    if (statusAction) {
+      if (!USER_ACTION_ALLOWED_FROM[statusAction].includes(target.status)) {
+        return res.status(400).json({ message: `Can't ${statusAction} an account whose status is ${target.status}.` });
+      }
+      const statusBlocked = await guardAccountChange(req, target, statusAction);
+      if (statusBlocked) return res.status(403).json({ message: statusBlocked });
+      if (USER_ACTION_NOTE_REQUIRED.includes(statusAction) && !input.statusNote?.trim()) {
+        return res.status(400).json({ message: "A reason is required for this action." });
+      }
+    }
+    if (roleChanged) {
+      const roleBlocked = await guardAccountChange(req, target, "role", nextRole);
+      if (roleBlocked) return res.status(403).json({ message: roleBlocked });
+    }
 
-    if (email !== target.email) {
-      const taken = await User.findOne({ email, _id: { $ne: target._id } });
-
-      if (taken) {
-        return res.status(409).json({ message: "Another account already uses this email." });
+    const settings = await getPlatformSettings();
+    const isStaff = nextRole === "admin";
+    const minPasswordLength = isStaff ? settings.security.adminMinPasswordLength : settings.security.minPasswordLength;
+    if (input.newPassword && input.newPassword.length < minPasswordLength) {
+      return res.status(400).json({ message: `Use at least ${minPasswordLength} characters for the new password.` });
+    }
+    const needsActorPassword = Boolean(input.newPassword || roleChanged || target.defaultRole === "admin");
+    if (needsActorPassword) {
+      if (!input.actorPassword) return res.status(400).json({ message: "Confirm this change with your own password." });
+      const actor = await User.findById(req.auth?.userId).select("+passwordHash");
+      if (!actor || !(await bcrypt.compare(input.actorPassword, actor.passwordHash))) {
+        return res.status(401).json({ message: "Your password is incorrect." });
       }
     }
 
+    if (input.email !== target.email) {
+      const taken = await User.findOne({ email: input.email, _id: { $ne: target._id } });
+      if (taken) return res.status(409).json({ message: "Another account already uses this email." });
+    }
+
     const changes: string[] = [];
+    if (input.firstName !== target.firstName || input.lastName !== target.lastName) changes.push(`Name: ${target.firstName} ${target.lastName} → ${input.firstName} ${input.lastName}`);
+    if (input.email !== target.email) changes.push(`Email: ${target.email} → ${input.email}`);
+    if (input.phone !== target.phone) changes.push("Contact number updated");
+    if (roleChanged) changes.push(`Role: ${target.defaultRole} → ${nextRole}`);
+    if (input.newPassword) changes.push("Password reset by administrator");
+    if (input.requirePasswordChange && !target.mustChangePassword) changes.push("Required password change enabled");
 
-    if (firstName !== target.firstName || lastName !== target.lastName) {
-      changes.push(`Name: ${target.firstName} ${target.lastName} → ${firstName} ${lastName}`);
-    }
-    if (email !== target.email) {
-      changes.push(`Email: ${target.email} → ${email}`);
-    }
-    if (phone !== target.phone) {
-      changes.push("Contact number updated");
-    }
-    if (role && role !== target.defaultRole) {
-      changes.push(`Role: ${target.defaultRole} → ${role}`);
-    }
-
-    if (changes.length === 0) {
-      return res.json({ message: "Nothing to change." });
+    target.firstName = input.firstName;
+    target.lastName = input.lastName;
+    target.email = input.email;
+    target.phone = input.phone;
+    if (roleChanged) target.defaultRole = nextRole as UserRole;
+    if (input.newPassword) {
+      target.passwordHash = await bcrypt.hash(input.newPassword, 12);
+      target.passwordChangedAt = new Date();
+      target.mustChangePassword = true;
+    } else if (input.requirePasswordChange) {
+      target.mustChangePassword = true;
     }
 
-    target.firstName = firstName;
-    target.lastName = lastName;
-    target.email = email;
-    target.phone = phone;
-    if (role) target.defaultRole = role;
+    if (statusAction === "deactivate") {
+      target.statusBeforeDeactivation = target.status;
+      target.status = "suspended";
+      changes.push("Account deactivated");
+    } else if (statusAction === "reactivate") {
+      target.status = target.statusBeforeDeactivation ?? fallbackStatus(target.defaultRole);
+      target.statusBeforeDeactivation = undefined;
+      changes.push("Account reactivated");
+    } else if (statusAction === "archive") {
+      target.statusBeforeArchive = target.status;
+      target.status = "archived";
+      target.archivedAt = new Date();
+      changes.push("Account archived");
+    } else if (statusAction === "restore") {
+      target.status = target.statusBeforeArchive ?? fallbackStatus(target.defaultRole);
+      target.statusBeforeArchive = undefined;
+      target.archivedAt = undefined;
+      changes.push("Account restored");
+    }
 
+    if (changes.length === 0) return res.json({ message: "Nothing to change." });
     await target.save();
-
-    await recordAudit(req, "Edited user account", "user", target._id, userLabel(target), changes.join("; "));
-
-    res.json({ message: "User updated." });
+    await recordAudit(req, "Updated user account", "user", target._id, userLabel(target), [changes.join("; "), input.statusNote?.trim()].filter(Boolean).join(" · "));
+    res.json({ message: "Account changes saved.", status: target.status });
   } catch (error: any) {
-    if (error?.code === 11000) {
-      return res.status(409).json({ message: "Another account already uses this email." });
-    }
+    if (error?.code === 11000) return res.status(409).json({ message: "Another account already uses this email." });
     console.error("Failed to update user:", error);
     res.status(500).json({ message: "Failed to update user." });
   }
@@ -831,6 +867,33 @@ export async function getReports(_req: Request, res: Response) {
 }
 
 /* ---------- ACTIVITY LOG (filterable) ---------- */
+
+
+/** Admins can review only the audit entries generated by their own account. */
+export async function getOwnAuditLog(req: Request, res: Response) {
+  try {
+    const actorId = req.auth?.userId;
+    if (!actorId) return res.status(401).json({ message: "Authentication required." });
+    const { search = "", targetType = "", from = "", to = "" } = req.query as Record<string, string>;
+    const query: Record<string, unknown> = { actorId: new mongoose.Types.ObjectId(actorId) };
+    if (["owner", "listing", "user"].includes(targetType)) query.targetType = targetType;
+    if (from || to) {
+      const createdAt: Record<string, Date> = {};
+      if (from && !Number.isNaN(Date.parse(from))) createdAt.$gte = new Date(`${from}T00:00:00.000Z`);
+      if (to && !Number.isNaN(Date.parse(to))) createdAt.$lte = new Date(`${to}T23:59:59.999Z`);
+      if (Object.keys(createdAt).length) query.createdAt = createdAt;
+    }
+    if (search.trim()) {
+      const escaped = search.trim().slice(0, 120).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      query.$or = ["action", "targetLabel", "note"].map((field) => ({ [field]: { $regex: escaped, $options: "i" } }));
+    }
+    const entries = await AuditLog.find(query).sort({ createdAt: -1 }).limit(300).lean();
+    res.json({ entries, total: entries.length });
+  } catch (error) {
+    console.error("Failed to fetch own audit log:", error);
+    res.status(500).json({ message: "Failed to fetch audit log." });
+  }
+}
 
 export async function getAuditLog(req: Request, res: Response) {
   try {

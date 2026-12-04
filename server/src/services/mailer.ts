@@ -1,5 +1,10 @@
 import nodemailer from "nodemailer";
 
+/** True when GMAIL_USER and GMAIL_APP_PASSWORD are set (sendGmail would try to send). */
+export function isMailConfigured(): boolean {
+  return Boolean(process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD);
+}
+
 export async function sendGmail(to: string, subject: string, text: string): Promise<void> {
   const user = process.env.GMAIL_USER;
   const pass = process.env.GMAIL_APP_PASSWORD;

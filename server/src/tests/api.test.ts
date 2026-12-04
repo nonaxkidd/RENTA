@@ -99,6 +99,83 @@ describe("RENTA API", () => {
     expect(verified.body.token).toBeTruthy();
   });
 
+  it("saves account profile and status changes together only after the edit is submitted", async () => {
+    const tenant = await makeUser("staged.tenant@gmail.com", "tenant", "09170001120");
+    const admin = await makeUser("staged.admin@renta.local", "admin", "09170001121");
+    const adminToken = await login(admin.email);
+
+    const unchanged = await request(app)
+      .patch(`/api/v1/admin/users/${tenant._id}`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ firstName: tenant.firstName, lastName: tenant.lastName, email: tenant.email, phone: tenant.phone });
+    expect(unchanged.status).toBe(200);
+    expect((await User.findById(tenant._id))?.status).toBe("active");
+
+    const saved = await request(app)
+      .patch(`/api/v1/admin/users/${tenant._id}`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({
+        firstName: "Updated",
+        lastName: tenant.lastName,
+        email: tenant.email,
+        phone: tenant.phone,
+        statusAction: "deactivate",
+        statusNote: "Requested account deactivation.",
+      });
+    expect(saved.status).toBe(200);
+    expect(saved.body.status).toBe("suspended");
+    const stored = await User.findById(tenant._id);
+    expect(stored?.firstName).toBe("Updated");
+    expect(stored?.status).toBe("suspended");
+  });
+
+  it("exposes the authenticated account, sessions, sign-in history, and logout routes used by Settings", async () => {
+    const tenant = await makeUser("settings.security@gmail.com", "tenant", "09170001118");
+    const token = await login(tenant.email);
+    const headers = { Authorization: `Bearer ${token}` };
+
+    const me = await request(app).get("/api/v1/auth/me").set(headers);
+    expect(me.status).toBe(200);
+    expect(me.body.user.email).toBe(tenant.email);
+
+    const sessions = await request(app).get("/api/v1/auth/sessions").set(headers);
+    expect(sessions.status).toBe(200);
+    expect(sessions.body.sessions).toHaveLength(1);
+    expect(sessions.body.sessions[0].current).toBe(true);
+
+    const history = await request(app).get("/api/v1/auth/login-history").set(headers);
+    expect(history.status).toBe(200);
+    expect(history.body.events.some((event: { success: boolean }) => event.success)).toBe(true);
+
+    const otherSessions = await request(app).post("/api/v1/auth/sessions/others").set(headers);
+    expect(otherSessions.status).toBe(200);
+    expect(otherSessions.body.revoked).toBe(0);
+
+    const signedOut = await request(app).post("/api/v1/auth/logout").set(headers);
+    expect(signedOut.status).toBe(200);
+    const afterLogout = await request(app).get("/api/v1/auth/me").set(headers);
+    expect(afterLogout.status).toBe(401);
+  });
+
+  it("loads and persists authenticated user preferences through the /me routes", async () => {
+    const tenant = await makeUser("preferences.tenant@gmail.com", "tenant", "09170001119");
+    const token = await login(tenant.email);
+    const initial = await request(app).get("/api/v1/me/preferences").set("Authorization", `Bearer ${token}`);
+    expect(initial.status).toBe(200);
+    expect(initial.body.preferences.theme).toBe("system");
+
+    const saved = await request(app).patch("/api/v1/me/preferences").set("Authorization", `Bearer ${token}`).send({
+      theme: "dark",
+      language: "fil",
+      notifications: { channels: { inApp: false } },
+    });
+    expect(saved.status).toBe(200);
+    expect(saved.body.preferences).toMatchObject({ theme: "dark", language: "fil", notifications: { channels: { inApp: false } } });
+
+    const reloaded = await request(app).get("/api/v1/me/preferences").set("Authorization", `Bearer ${token}`);
+    expect(reloaded.body.preferences).toMatchObject({ theme: "dark", language: "fil", notifications: { channels: { inApp: false } } });
+  });
+
   it("rejects a token after the account is deactivated", async () => {
     const tenant = await makeUser("deactivated.tenant@gmail.com", "tenant", "09170001122");
     const admin = await makeUser("deactivated.admin@renta.local", "admin", "09170001123");
@@ -141,7 +218,7 @@ describe("RENTA API", () => {
     const reserved = await request(app)
       .post(`/api/v1/reservations/listings/${listingId}`)
       .set("Authorization", `Bearer ${tenantToken}`)
-      .send({ intendedMoveIn: moveIn, occupants: 1 });
+      .send({ intendedMoveIn: moveIn, requestedMoveOut: new Date(new Date(moveIn).getTime() + 180 * 24 * 60 * 60 * 1000).toISOString(), occupants: 1 });
     expect(reserved.status).toBe(201);
     const reservationId = reserved.body.reservation._id as string;
 
@@ -184,8 +261,8 @@ describe("RENTA API", () => {
     const listingId = await listingFor(ownerToken, "Refund room", 2800);
     await request(app).patch(`/api/v1/admin/listings/${listingId}/review`).set("Authorization", `Bearer ${adminToken}`).send({ decision: "approve" });
 
-    const firstReserve = await request(app).post(`/api/v1/reservations/listings/${listingId}`).set("Authorization", `Bearer ${firstToken}`).send({ intendedMoveIn: moveIn, occupants: 1 });
-    const secondReserve = await request(app).post(`/api/v1/reservations/listings/${listingId}`).set("Authorization", `Bearer ${secondToken}`).send({ intendedMoveIn: moveIn, occupants: 1 });
+    const firstReserve = await request(app).post(`/api/v1/reservations/listings/${listingId}`).set("Authorization", `Bearer ${firstToken}`).send({ intendedMoveIn: moveIn, requestedMoveOut: new Date(new Date(moveIn).getTime() + 180 * 24 * 60 * 60 * 1000).toISOString(), occupants: 1 });
+    const secondReserve = await request(app).post(`/api/v1/reservations/listings/${listingId}`).set("Authorization", `Bearer ${secondToken}`).send({ intendedMoveIn: moveIn, requestedMoveOut: new Date(new Date(moveIn).getTime() + 180 * 24 * 60 * 60 * 1000).toISOString(), occupants: 1 });
     const firstId = firstReserve.body.reservation._id as string;
     const secondId = secondReserve.body.reservation._id as string;
 
@@ -225,7 +302,7 @@ describe("RENTA API", () => {
     const reserved = await request(app)
       .post(`/api/v1/reservations/listings/${listingId}`)
       .set("Authorization", `Bearer ${tenantToken}`)
-      .send({ intendedMoveIn: moveIn, occupants: 1 });
+      .send({ intendedMoveIn: moveIn, requestedMoveOut: new Date(new Date(moveIn).getTime() + 180 * 24 * 60 * 60 * 1000).toISOString(), occupants: 1 });
     const reservationId = reserved.body.reservation._id as string;
     await request(app).patch(`/api/v1/reservations/${reservationId}/decision`).set("Authorization", `Bearer ${ownerToken}`).send({ decision: "approve" });
     const checkout = await request(app).post("/api/v1/payments/checkout").set("Authorization", `Bearer ${tenantToken}`).send({ reservationId });
@@ -286,11 +363,11 @@ describe("RENTA API", () => {
     const reserveUnverified = await request(app)
       .post(`/api/v1/reservations/listings/${unverifiedId}`)
       .set("Authorization", `Bearer ${tenantToken}`)
-      .send({ intendedMoveIn: moveIn, occupants: 1 });
+      .send({ intendedMoveIn: moveIn, requestedMoveOut: new Date(new Date(moveIn).getTime() + 180 * 24 * 60 * 60 * 1000).toISOString(), occupants: 1 });
     const reservePending = await request(app)
       .post(`/api/v1/reservations/listings/${pendingId}`)
       .set("Authorization", `Bearer ${tenantToken}`)
-      .send({ intendedMoveIn: moveIn, occupants: 1 });
+      .send({ intendedMoveIn: moveIn, requestedMoveOut: new Date(new Date(moveIn).getTime() + 180 * 24 * 60 * 60 * 1000).toISOString(), occupants: 1 });
     expect(reserveUnverified.status).toBe(409);
     expect(reservePending.status).toBe(409);
   });
@@ -307,7 +384,7 @@ describe("RENTA API", () => {
     const reserved = await request(app)
       .post(`/api/v1/reservations/listings/${listingId}`)
       .set("Authorization", `Bearer ${tenantToken}`)
-      .send({ intendedMoveIn: moveIn, occupants: 1 });
+      .send({ intendedMoveIn: moveIn, requestedMoveOut: new Date(new Date(moveIn).getTime() + 180 * 24 * 60 * 60 * 1000).toISOString(), occupants: 1 });
     const reservationId = reserved.body.reservation._id as string;
     const approved = await request(app)
       .patch(`/api/v1/reservations/${reservationId}/decision`)
@@ -338,7 +415,7 @@ describe("RENTA API", () => {
     const reserved = await request(app)
       .post(`/api/v1/reservations/listings/${listingId}`)
       .set("Authorization", `Bearer ${tenantToken}`)
-      .send({ intendedMoveIn: moveIn, occupants: 1 });
+      .send({ intendedMoveIn: moveIn, requestedMoveOut: new Date(new Date(moveIn).getTime() + 180 * 24 * 60 * 60 * 1000).toISOString(), occupants: 1 });
     const reservationId = reserved.body.reservation._id as string;
     await request(app).patch(`/api/v1/reservations/${reservationId}/decision`).set("Authorization", `Bearer ${ownerToken}`).send({ decision: "approve" });
     const checkout = await request(app).post("/api/v1/payments/checkout").set("Authorization", `Bearer ${tenantToken}`).send({ reservationId });
@@ -493,12 +570,52 @@ describe("RENTA API", () => {
     expect(storedListing?.reviewNote).toBe("Photo is unclear.");
   });
 
-  it("blocks a normal admin from the audit log", async () => {
-    const admin = await makeUser("audit.guard.admin@renta.local", "admin", "09170001302");
-    const superadmin = await makeUser("audit.guard.super@renta.local", "superadmin", "09170001303");
-    const adminToken = await login(admin.email);
-    const superToken = await login(superadmin.email);
-    expect((await request(app).get("/api/v1/admin/audit").set("Authorization", `Bearer ${adminToken}`)).status).toBe(403);
-    expect((await request(app).get("/api/v1/admin/audit").set("Authorization", `Bearer ${superToken}`)).status).toBe(200);
-  });
+it("limits admin audit logs to the admin's own activity", async () => {
+  const admin = await makeUser("audit.guard.admin@renta.local", "admin", "09170001302");
+  const otherAdmin = await makeUser("audit.guard.other@renta.local", "admin", "09170001304");
+  const superadmin = await makeUser("audit.guard.super@renta.local", "superadmin", "09170001303");
+
+  const adminToken = await login(admin.email);
+  const superToken = await login(superadmin.email);
+
+  const adminResponse = await request(app)
+    .get("/api/v1/admin/audit")
+    .set("Authorization", `Bearer ${adminToken}`);
+
+  expect(adminResponse.status).toBe(200);
+  expect(adminResponse.body.entries).toBeDefined();
+  expect(
+    adminResponse.body.entries.every((entry: { actorId: string }) =>
+      String(entry.actorId) === String(admin._id)
+    )
+  ).toBe(true);
+
+  const superResponse = await request(app)
+    .get("/api/v1/superadmin/audit")
+    .set("Authorization", `Bearer ${superToken}`);
+
+    expect(superResponse.status).toBe(200);
+    expect(superResponse.body.entries).toBeDefined();
+    expect(
+      superResponse.body.entries.some(
+        (entry: { actorId: string }) => String(entry.actorId) === String(admin._id)
+      )
+    ).toBe(true);
+    expect(
+      superResponse.body.entries.some(
+        (entry: { actorId: string }) => String(entry.actorId) === String(otherAdmin._id)
+      )
+).toBe(true);
+
+  const otherAdminResponse = await request(app)
+    .get("/api/v1/admin/audit")
+    .set("Authorization", `Bearer ${await login(otherAdmin.email)}`);
+
+  expect(otherAdminResponse.status).toBe(200);
+  expect(
+    otherAdminResponse.body.entries.every((entry: { actorId: string }) =>
+      String(entry.actorId) === String(otherAdmin._id)
+    )
+  ).toBe(true);
+});
 });

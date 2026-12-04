@@ -36,7 +36,7 @@
   max-height: calc(100vh - 32px);
   overflow: auto;
   background: #f5f4ed;
-  color: #061f29;
+  color: var(--sw-ink);
   border-radius: 16px;
   padding: 16px;
   display: grid;
@@ -71,7 +71,7 @@
 .phone-tour-status,
 .phone-tour-message {
   font-size: 13px;
-  color: #3d555c;
+  color: var(--sw-ink-2);
 }
 
 .phone-tour button,
@@ -128,7 +128,7 @@
   border: 1px solid #c9d0cc;
   border-radius: 8px;
   padding: 6px 8px;
-  background: #fff;
+  background: var(--sw-surface);
 }
 
 .phone-tour-wait {

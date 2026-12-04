@@ -1,9 +1,13 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
+import SettingsPage, { type SettingsSectionId } from "./settings/SettingsPage";
+import OwnerRatings from "./owner/OwnerRatings";
 import api from "../services/api";
+import { apiErrorMessage } from "../lib/apiError";
 import OwnerVerificationPanel from "../components/OwnerVerificationPanel";
 import BarangayPinMap from "../components/BarangayPinMap";
-import { NotificationList, useNotificationFeed } from "../components/NotificationList";
+import { NotificationList } from "../components/NotificationList";
+import { useNotificationFeed } from "../components/useNotificationFeed";
 import PhoneTour from "../components/PhoneTour";
 import ConfirmDialog from "../components/ConfirmDialog";
 import "./OwnerDashboard.css";
@@ -36,7 +40,7 @@ interface OwnerListing {
   houseRules?: string[];
 }
 
-type ActiveView = "listings" | "reservations" | "notifications" | "account";
+type ActiveView = "listings" | "reservations" | "notifications" | "account" | "settings" | "ratings";
 type ListingFilter = "all" | "verified" | "pending" | "available" | "occupied";
 const TYPE_OPTIONS = ["Private room", "Studio unit", "1BR unit", "2BR unit", "Bedspace"];
 
@@ -117,6 +121,19 @@ function IconBell() {
     </svg>
   );
 }
+function IconStar() {
+  return <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9L12 3z" /></svg>;
+}
+
+function IconSettings() {
+  return (
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="3" />
+      <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.7 1.7-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5v.2h-2.4v-.2a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1L8 17l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H6v-2.4h.9a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9L8 8.6l1.7-1.7.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.5v-.2h2.4v.2a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1 1.7 1.7-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.5 1h.2v2.4h-.2a1.7 1.7 0 0 0-1.5 1z" />
+    </svg>
+  );
+}
+
 function IconUser() {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -142,7 +159,8 @@ function OwnerDashboard() {
   const initial = user.firstName ? user.firstName.charAt(0).toUpperCase() : "O";
 
   const [sidebarExpanded, setSidebarExpanded] = useState(false);
-  const [activeView, setActiveView] = useState<ActiveView>("listings");
+  const [activeView, setActiveView] = useState<ActiveView>(() => { const requested = new URLSearchParams(window.location.search).get("view"); return requested === "settings" || requested === "notifications" ? requested : "listings"; });
+  const [settingsSection, setSettingsSection] = useState<SettingsSectionId>(() => (new URLSearchParams(window.location.search).get("section") as SettingsSectionId) || "account");
   const [listingFilter, setListingFilter] = useState<ListingFilter>("all");
   const [showForm, setShowForm] = useState(false);
   const [, setUserVersion] = useState(0);
@@ -177,6 +195,7 @@ function OwnerDashboard() {
     queueStatus: string;
     occupants: number;
     intendedMoveIn: string;
+    requestedMoveOut?: string;
     notes?: string;
     queuePosition?: number | null;
     tenantId?: { firstName?: string; lastName?: string; email?: string };
@@ -201,25 +220,12 @@ function OwnerDashboard() {
   const [confirmBusy, setConfirmBusy] = useState(false);
   const [confirmError, setConfirmError] = useState("");
 
-  function getAuthHeaders() {
+  const getAuthHeaders = useCallback(() => {
     const token = localStorage.getItem("renta_token");
     return { headers: { Authorization: `Bearer ${token}` } };
-  }
+  }, []);
 
-  async function loadMyListings() {
-    try {
-      setLoading(true);
-      const response = await api.get("/listings/mine", getAuthHeaders());
-      setListings(response.data.listings);
-      await loadListingReviews();
-    } catch (err: any) {
-      setError(err.response?.data?.message || "Couldn't load your listings.");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function loadListingReviews() {
+  const loadListingReviews = useCallback(async () => {
     try {
       const response = await api.get("/reviews/mine", getAuthHeaders());
       const map: Record<string, { count: number; average: number; reviews: { tenantName: string; rating: number; comment: string }[] }> = {};
@@ -234,14 +240,35 @@ function OwnerDashboard() {
     } catch {
       setListingReviews({});
     }
-  }
+  }, [getAuthHeaders]);
+
+  const loadMyListings = useCallback(async () => {
+    try {
+      const response = await api.get("/listings/mine", getAuthHeaders());
+      setListings(response.data.listings);
+      await loadListingReviews();
+    } catch (err: unknown) {
+      setError(apiErrorMessage(err, "Couldn't load your listings."));
+    } finally {
+      setLoading(false);
+    }
+  }, [getAuthHeaders, loadListingReviews]);
 
   useEffect(() => {
-    loadMyListings();
+    let active = true;
+    api.get("/listings/mine", getAuthHeaders())
+      .then(async (response) => {
+        if (!active) return;
+        setListings(response.data.listings ?? []);
+        await loadListingReviews();
+      })
+      .catch((error: unknown) => { if (active) setError(apiErrorMessage(error, "Couldn't load your listings.")); })
+      .finally(() => { if (active) setLoading(false); });
     api.get("/listings/barangays")
-      .then((response) => setBarangays(response.data.barangays ?? []))
-      .catch(() => setFormMessage("Couldn't load the Calapan barangay list."));
-  }, []);
+      .then((response) => { if (active) setBarangays(response.data.barangays ?? []); })
+      .catch(() => { if (active) setFormMessage("Couldn't load the Calapan barangay list."); });
+    return () => { active = false; };
+  }, [getAuthHeaders, loadListingReviews]);
 
   useEffect(() => {
     function loadReservations() {
@@ -252,7 +279,7 @@ function OwnerDashboard() {
     if (activeView === "reservations") loadReservations();
     const timer = window.setInterval(loadReservations, 30000);
     return () => window.clearInterval(timer);
-  }, [activeView]);
+  }, [activeView, getAuthHeaders]);
 
   function handleLogout() {
     localStorage.removeItem("renta_token");
@@ -333,7 +360,7 @@ function OwnerDashboard() {
     setConfirmError("");
     setConfirm({
       title: "Remove listing",
-      message: "This removes the listing from search. A paid reservation keeps it listed.",
+      message: "Remove this listing from Discover and search? All active reservations will be cancelled. Any completed payment will be flagged for refund handling. Reservation history will be kept.",
       tone: "danger",
       confirmLabel: "Remove",
       onConfirm: async () => {
@@ -417,8 +444,8 @@ function OwnerDashboard() {
       resetForm();
       setShowForm(false);
       loadMyListings();
-    } catch (err: any) {
-      setFormMessage(err.response?.data?.message || "Failed to create listing.");
+    } catch (err: unknown) {
+      setFormMessage(apiErrorMessage(err, "Failed to create listing."));
     } finally {
       setSubmitting(false);
     }
@@ -540,7 +567,7 @@ function OwnerDashboard() {
             </div>
 
             <div className="odash-form-group">
-              <label>360° rooms (optional)</label>
+              <label>360° rooms</label>
               {panoramaDrafts.map((room, index) => (
                 <div className="odash-form-row" key={index}>
                   <input
@@ -709,7 +736,7 @@ function OwnerDashboard() {
                   {reservation.tenantId?.firstName} {reservation.tenantId?.lastName} · {reservation.tenantId?.email}
                 </p>
                 <p>
-                  Move-in {new Date(reservation.intendedMoveIn).toLocaleDateString()} · {reservation.occupants} occupant(s) · {reservation.queueStatus}
+                  Move-in {new Date(reservation.intendedMoveIn).toLocaleDateString()} · Move-out {reservation.requestedMoveOut ? new Date(reservation.requestedMoveOut).toLocaleDateString() : "Not set"} · {reservation.occupants} occupant(s) · {reservation.queueStatus}
                   {reservation.queuePosition ? ` · queue #${reservation.queuePosition}` : ""}
                 </p>
                 {reservation.notes && <p className="odash-hint">{reservation.notes}</p>}
@@ -891,6 +918,8 @@ function OwnerDashboard() {
               <IconUser />
               {sidebarExpanded && <span>{user.firstName ?? "Account"}</span>}
             </button>
+            <button className={sidebarItemClass(activeView === "ratings")} onClick={() => goToView("ratings")}><IconStar />{sidebarExpanded && <span>Ratings and reviews</span>}</button>
+            <button className={sidebarItemClass(activeView === "settings")} onClick={() => goToView("settings")}><IconSettings />{sidebarExpanded && <span>Settings</span>}</button>
           </div>
 
           <div className="odash-sidebar-section odash-sidebar-bottom">
@@ -920,6 +949,8 @@ function OwnerDashboard() {
             )}
 
             {activeView === "account" && renderAccountView()}
+            {activeView === "ratings" && <OwnerRatings />}
+            {activeView === "settings" && <SettingsPage role="owner" section={settingsSection} onSectionChange={setSettingsSection} onNavigate={goToView} />}
           </div>
         </main>
       </div>

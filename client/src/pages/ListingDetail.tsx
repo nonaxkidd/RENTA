@@ -6,6 +6,7 @@ import { LockToCalapan } from "../components/BarangayPinMap";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import api from "../services/api";
+import { getStoredUser } from "../lib/auth";
 import { hasRoomTour } from "../components/panoramaRooms";
 import type { RoomPanorama } from "../components/panoramaRooms";
 import { hasVirtualTour } from "../components/tourShots";
@@ -59,8 +60,7 @@ function ListingDetail() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
-  const storedUser = localStorage.getItem("renta_user");
-  const user: RentaUser = storedUser ? JSON.parse(storedUser) : {};
+  const user: RentaUser = getStoredUser() ?? {};
   const isTenant = user.role === "tenant";
 
   function goBack() {
@@ -87,6 +87,7 @@ function ListingDetail() {
   const [comment, setComment] = useState("");
   const [reviewMessage, setReviewMessage] = useState("");
   const [moveIn, setMoveIn] = useState("");
+  const [moveOut, setMoveOut] = useState("");
   const [occupants, setOccupants] = useState("1");
   const [reserveNotes, setReserveNotes] = useState("");
   const [reserveMessage, setReserveMessage] = useState("");
@@ -203,6 +204,7 @@ function ListingDetail() {
     try {
       const response = await api.post(`/reservations/listings/${id}`, {
         intendedMoveIn: moveIn,
+        requestedMoveOut: moveOut,
         occupants: Number(occupants),
         notes: reserveNotes,
       }, getAuthHeaders());
@@ -423,6 +425,10 @@ function ListingDetail() {
                   <label>
                     Move-in date
                     <input type="date" value={moveIn} onChange={(event) => setMoveIn(event.target.value)} required />
+                  </label>
+                  <label>
+                    Move-out date
+                    <input type="date" value={moveOut} min={moveIn || undefined} onChange={(event) => setMoveOut(event.target.value)} required />
                   </label>
                   <label>
                     Occupants

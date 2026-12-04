@@ -3,16 +3,40 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="apple-touch-icon" href="/pwa-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#061f29" />
-    <meta name="description" content="RENTA helps you find and list long-term rentals in Calapan City." />
+    <!-- Browser UI color per OS scheme; the script below and PreferencesProvider override both with the chosen theme. -->
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#161d1a" />    <meta name="description" content="RENTA helps you find and list long-term rentals in Calapan City." />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="RENTA" />
     <title>RENTA</title>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pannellum@2.5.7/build/pannellum.css" />
-    <script src="https://cdn.jsdelivr.net/npm/pannellum@2.5.7/build/pannellum.js"></script>
+    <script>
+      /* Apply cached display preferences before the first paint (no theme flash).
+         Mirrors preferences/PreferencesProvider.tsx; keep the two in sync. */
+      (function () {
+        try {
+          var root = document.documentElement;
+          var prefs = null;
+          try { prefs = JSON.parse(localStorage.getItem("renta_prefs") || "null"); } catch (e) { prefs = null; }
+          if (!prefs || typeof prefs !== "object") prefs = {};
+          var a = prefs.accessibility && typeof prefs.accessibility === "object" ? prefs.accessibility : {};
+          var theme = prefs.theme === "dark" ? "dark" : "light";
+          var zooms = { small: "0.9", large: "1.125", xlarge: "1.25" };
+          root.setAttribute("data-theme", theme);
+          root.style.setProperty("--sw-zoom", Object.prototype.hasOwnProperty.call(zooms, a.fontSize) ? zooms[a.fontSize] : "1");
+          root.setAttribute("data-density", a.density === "compact" ? "compact" : "comfortable");
+          root.setAttribute("data-motion", a.reducedMotion === "reduce" ? "reduce" : "system");
+          root.setAttribute("data-focus", a.enhancedFocus === true ? "enhanced" : "default");
+          root.setAttribute("lang", prefs.language === "fil" ? "fil" : "en");
+          var metas = document.querySelectorAll('meta[name="theme-color"]');
+          for (var i = 0; i < metas.length; i++) metas[i].setAttribute("content", theme === "dark" ? "#161d1a" : "#ffffff");
+        } catch (e) {
+          /* Preferences are optional; React applies them again after mount. */
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

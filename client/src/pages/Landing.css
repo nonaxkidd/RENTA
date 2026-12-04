@@ -560,7 +560,7 @@ a.listing-card {
   left: 12px;
   bottom: 12px;
   background: #b5ee7c;
-  color: #061f29;
+  color: var(--sw-ink);
   font-weight: 700;
   font-size: 11px;
   padding: 4px 8px;

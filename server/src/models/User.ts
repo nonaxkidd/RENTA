@@ -1,7 +1,14 @@
 import mongoose, { Schema } from "mongoose";
+import { ADMIN_PERMISSIONS, type AdminPermission } from "../services/permissions";
 
 export type UserRole = "tenant" | "owner" | "admin" | "superadmin";
 export type UserStatus = "pending" | "active" | "suspended" | "rejected" | "archived";
+
+export const USER_ROLES = ["tenant", "owner", "admin", "superadmin"] as const satisfies readonly UserRole[];
+export const USER_STATUSES = ["pending", "active", "suspended", "rejected", "archived"] as const satisfies readonly UserStatus[];
+
+/** Avatar file names in storage/avatars: 32 lowercase hex characters plus .jpg, .png or .webp. */
+export const AVATAR_KEY_PATTERN = /^[a-f0-9]{32}\.(jpg|png|webp)$/;
 
 export interface IVerification {
   idDocumentUrl?: string;
@@ -14,6 +21,12 @@ export interface IVerification {
   reviewedAt?: Date;
   reviewNote?: string;
   revisionRequested?: boolean;
+  /** When an administrator approved the owner. */
+  approvedAt?: Date;
+  /** When an administrator rejected the owner (rejection is not a ban; they may resubmit). */
+  rejectedAt?: Date;
+  /** When the uploaded documents were deleted (they are purged on approval, SPEC §13.1). */
+  documentsPurgedAt?: Date;
 }
 
 export interface IUser {
@@ -31,6 +44,21 @@ export interface IUser {
   favorites: mongoose.Types.ObjectId[];
   history: { listing: mongoose.Types.ObjectId; viewedAt: Date }[];
   verification?: IVerification;
+  /** The user must choose a new password before using the app (admin-created or reset accounts). */
+  mustChangePassword?: boolean;
+  passwordChangedAt?: Date;
+  lastLoginAt?: Date;
+  lastActiveAt?: Date;
+  /** Tokens issued (JWT `iat`) before this moment are rejected. */
+  sessionsValidAfter?: Date;
+  /** File name in storage/avatars (see AVATAR_KEY_PATTERN). */
+  avatarKey?: string;
+  /** Only meaningful for role "admin"; undefined means every permission (legacy admins). */
+  adminPermissions?: AdminPermission[];
+  /** Who created the account (admin tools / server console). */
+  createdBy?: mongoose.Types.ObjectId;
+  createdAt?: Date;
+  updatedAt?: Date;
 }
 
 const verificationSchema = new Schema<IVerification>(
@@ -45,6 +73,9 @@ const verificationSchema = new Schema<IVerification>(
     reviewedAt: { type: Date },
     reviewNote: { type: String },
     revisionRequested: { type: Boolean },
+    approvedAt: { type: Date },
+    rejectedAt: { type: Date },
+    documentsPurgedAt: { type: Date },
   },
   { _id: false }
 );
@@ -127,6 +158,19 @@ const userSchema = new Schema<IUser>(
     },
 
     verification: { type: verificationSchema },
+
+    mustChangePassword: { type: Boolean, default: false },
+    passwordChangedAt: { type: Date },
+    lastLoginAt: { type: Date },
+    lastActiveAt: { type: Date },
+    sessionsValidAfter: { type: Date },
+    avatarKey: { type: String, match: AVATAR_KEY_PATTERN },
+    // `default: undefined` keeps the field absent unless a super admin sets it (absent = all permissions).
+    adminPermissions: {
+      type: [{ type: String, enum: [...ADMIN_PERMISSIONS] }],
+      default: undefined,
+    },
+    createdBy: { type: Schema.Types.ObjectId, ref: "User" },
   },
   {
     timestamps: true,

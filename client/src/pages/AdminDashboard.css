@@ -3,7 +3,7 @@
   flex-direction: column;
   min-height: 100vh;
   background: #f3f2eb;
-  color: #102a32;
+  color: var(--sw-ink);
   font-family: "Inter", sans-serif;
 }
 
@@ -55,7 +55,7 @@
   height: 32px;
   border-radius: 50%;
   background: #d7f542;
-  color: #061f29;
+  color: var(--sw-ink);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -176,7 +176,7 @@
 
 .adash-badge {
   background: #d7f542;
-  color: #061f29;
+  color: var(--sw-ink);
   font-size: 11px;
   font-weight: 800;
   padding: 2px 8px;
@@ -223,11 +223,11 @@
   font-size: 32px;
   margin: 0;
   letter-spacing: -1px;
-  color: #102a32;
+  color: var(--sw-ink);
 }
 
 .adash-subtext {
-  color: #71858a;
+  color: var(--sw-muted);
   font-size: 14px;
   margin: 8px 0 0;
   max-width: 640px;
@@ -237,11 +237,11 @@
 .adash-section-title {
   font-size: 18px;
   margin: 34px 0 14px;
-  color: #102a32;
+  color: var(--sw-ink);
 }
 
 .adash-muted {
-  color: #71858a;
+  color: var(--sw-muted);
   font-size: 13px;
 }
 
@@ -259,7 +259,7 @@
 }
 
 .adash-stat-card {
-  background: #ffffff;
+  background: var(--sw-surface);
   border: 1px solid #e2ded0;
   border-radius: 16px;
   padding: 20px 22px;
@@ -270,14 +270,14 @@
 
 .adash-stat-label {
   font-size: 13px;
-  color: #71858a;
+  color: var(--sw-muted);
 }
 
 .adash-stat-value {
   font-size: 30px;
   font-weight: 800;
   letter-spacing: -1px;
-  color: #102a32;
+  color: var(--sw-ink);
 }
 
 /* ATTENTION LIST */
@@ -292,7 +292,7 @@
   display: flex;
   align-items: center;
   gap: 16px;
-  background: #ffffff;
+  background: var(--sw-surface);
   border: 1px solid #ffe082;
   border-left: 4px solid #e0a800;
   border-radius: 12px;
@@ -308,19 +308,19 @@
   font-size: 22px;
   font-weight: 800;
   min-width: 34px;
-  color: #102a32;
+  color: var(--sw-ink);
 }
 
 .adash-attention-text {
   flex: 1;
   font-size: 14px;
-  color: #102a32;
+  color: var(--sw-ink);
 }
 
 .adash-link-btn {
   border: none;
   background: transparent;
-  color: #061f29;
+  color: var(--sw-ink);
   font-weight: 700;
   font-size: 13px;
   font-family: inherit;
@@ -333,7 +333,7 @@
 .adash-notice {
   background: #fff8e1;
   border: 1px solid #ffe082;
-  color: #7a5c00;
+  color: var(--sw-warn);
   padding: 14px 18px;
   border-radius: 12px;
   font-size: 13px;
@@ -342,7 +342,7 @@
 }
 
 .adash-empty {
-  background: #ffffff;
+  background: var(--sw-surface);
   border: 1px dashed #d4dcda;
   border-radius: 16px;
   padding: 44px 24px;
@@ -352,11 +352,11 @@
 .adash-empty-title {
   font-weight: 700;
   margin: 0 0 6px;
-  color: #102a32;
+  color: var(--sw-ink);
 }
 
 .adash-empty-text {
-  color: #71858a;
+  color: var(--sw-muted);
   font-size: 13px;
   margin: 0;
 }
@@ -375,8 +375,8 @@
   align-items: center;
   gap: 8px;
   border: 1px solid #e2ded0;
-  background: #ffffff;
-  color: #102a32;
+  background: var(--sw-surface);
+  color: var(--sw-ink);
   border-radius: 999px;
   padding: 8px 14px;
   font-size: 13px;
@@ -386,7 +386,7 @@
 
 .adash-chip.active {
   background: #061f29;
-  border-color: #061f29;
+  border-color: var(--sw-ink);
   color: #f5f4ed;
   font-weight: 600;
 }
@@ -407,7 +407,7 @@
 /* CARDS */
 
 .adash-card {
-  background: #ffffff;
+  background: var(--sw-surface);
   border: 1px solid #e2ded0;
   border-radius: 16px;
   padding: 20px 22px;
@@ -448,25 +448,25 @@
   margin: 0;
   font-weight: 700;
   font-size: 15px;
-  color: #102a32;
+  color: var(--sw-ink);
 }
 
 .adash-card-sub {
   margin: 3px 0 0;
   font-size: 13px;
-  color: #71858a;
+  color: var(--sw-muted);
 }
 
 .adash-card-meta {
   margin: 8px 0 0;
   font-size: 12px;
-  color: #71858a;
+  color: var(--sw-muted);
 }
 
 .adash-note {
   margin: 12px 0 0;
   font-size: 13px;
-  color: #102a32;
+  color: var(--sw-ink);
   background: #f3f2eb;
   border-radius: 10px;
   padding: 10px 12px;
@@ -493,13 +493,13 @@
 
 .adash-doc-label {
   font-size: 12px;
-  color: #71858a;
+  color: var(--sw-muted);
 }
 
 .adash-doc-link {
   font-size: 13px;
   font-weight: 700;
-  color: #061f29;
+  color: var(--sw-ink);
 }
 
 .adash-doc-missing {
@@ -520,12 +520,12 @@
 
 .adash-pill.good {
   background: rgba(215, 245, 66, 0.3);
-  color: #5c7112;
+  color: var(--sw-green);
 }
 
 .adash-pill.warn {
   background: #fff8e1;
-  color: #7a5c00;
+  color: var(--sw-warn);
 }
 
 .adash-pill.bad {
@@ -535,7 +535,7 @@
 
 .adash-pill.muted {
   background: #eceae0;
-  color: #71858a;
+  color: var(--sw-muted);
 }
 
 /* BUTTONS */
@@ -560,17 +560,17 @@
 
 .adash-btn.primary {
   background: #d7f542;
-  color: #061f29;
+  color: var(--sw-ink);
 }
 
 .adash-btn.neutral {
-  background: #ffffff;
+  background: var(--sw-surface);
   border-color: #d4dcda;
-  color: #102a32;
+  color: var(--sw-ink);
 }
 
 .adash-btn.danger {
-  background: #ffffff;
+  background: var(--sw-surface);
   border-color: #e6b8b3;
   color: #b3261e;
 }
@@ -615,7 +615,7 @@
 .adash-listing-title {
   font-weight: 700;
   font-size: 15px;
-  color: #102a32;
+  color: var(--sw-ink);
   text-decoration: none;
 }
 
@@ -633,7 +633,7 @@
 }
 
 .adash-panel {
-  background: #ffffff;
+  background: var(--sw-surface);
   border: 1px solid #e2ded0;
   border-radius: 16px;
   padding: 22px;
@@ -642,7 +642,7 @@
 .adash-panel-title {
   font-size: 15px;
   margin: 0 0 16px;
-  color: #102a32;
+  color: var(--sw-ink);
 }
 
 .adash-bars {
@@ -655,12 +655,12 @@
   display: flex;
   justify-content: space-between;
   font-size: 13px;
-  color: #102a32;
+  color: var(--sw-ink);
   margin-bottom: 6px;
 }
 
 .adash-bar-value {
-  color: #71858a;
+  color: var(--sw-muted);
 }
 
 .adash-bar-track {
@@ -684,7 +684,7 @@
 
 .adash-table {
   min-width: 640px;
-  background: #ffffff;
+  background: var(--sw-surface);
   border: 1px solid #e2ded0;
   border-radius: 16px;
   overflow: hidden;
@@ -696,7 +696,7 @@
   gap: 12px;
   padding: 14px 20px;
   font-size: 13px;
-  color: #102a32;
+  color: var(--sw-ink);
   border-bottom: 1px solid #f0eee5;
 }
 
@@ -718,7 +718,7 @@
 
 .adash-inline-form {
   padding: 16px;
-  background: #ffffff;
+  background: var(--sw-surface);
   border: 1px solid #e2ded0;
   border-radius: 16px;
 }
@@ -743,7 +743,7 @@
   background: #f3f2eb;
   font-weight: 700;
   font-size: 12px;
-  color: #71858a;
+  color: var(--sw-muted);
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
@@ -757,7 +757,7 @@
 }
 
 .adash-audit-row {
-  background: #ffffff;
+  background: var(--sw-surface);
   border: 1px solid #e2ded0;
   border-radius: 12px;
   padding: 14px 18px;
@@ -773,18 +773,18 @@
 .adash-audit-action {
   font-weight: 700;
   font-size: 14px;
-  color: #102a32;
+  color: var(--sw-ink);
 }
 
 .adash-audit-target {
   font-size: 13px;
-  color: #71858a;
+  color: var(--sw-muted);
 }
 
 /* ACCOUNT */
 
 .adash-profile-card {
-  background: #ffffff;
+  background: var(--sw-surface);
   border: 1px solid #e2ded0;
   border-radius: 18px;
   padding: 28px;
@@ -801,13 +801,13 @@
 
 .adash-profile-label {
   font-size: 13px;
-  color: #71858a;
+  color: var(--sw-muted);
 }
 
 .adash-profile-value {
   font-size: 13px;
   font-weight: 600;
-  color: #102a32;
+  color: var(--sw-ink);
 }
 
 .adash-profile-logout {
@@ -817,7 +817,7 @@
   border-radius: 10px;
   border: 1px solid #e2ded0;
   background: transparent;
-  color: #102a32;
+  color: var(--sw-ink);
   font-weight: 600;
   font-size: 13px;
   cursor: pointer;
@@ -851,13 +851,13 @@
 .adash-modal h3 {
   margin: 0 0 4px;
   font-size: 20px;
-  color: #102a32;
+  color: var(--sw-ink);
 }
 
 .adash-modal-target {
   margin: 0 0 18px;
   font-size: 14px;
-  color: #71858a;
+  color: var(--sw-muted);
 }
 
 .adash-modal-label {
@@ -865,7 +865,7 @@
   font-size: 13px;
   font-weight: 600;
   margin-bottom: 6px;
-  color: #102a32;
+  color: var(--sw-ink);
 }
 
 .adash-modal textarea {
@@ -876,8 +876,8 @@
   padding: 10px 12px;
   font-size: 14px;
   font-family: inherit;
-  color: #102a32;
-  background: #ffffff;
+  color: var(--sw-ink);
+  background: var(--sw-surface);
   resize: vertical;
 }
 
@@ -955,8 +955,8 @@
   flex: 0 0 36px;
   border: 1px solid #d4dcda;
   border-radius: 8px;
-  background: #ffffff;
-  color: #102a32;
+  background: var(--sw-surface);
+  color: var(--sw-ink);
   font-size: 24px;
   line-height: 1;
   cursor: pointer;
@@ -977,13 +977,13 @@
   display: flex;
   flex-direction: column;
   gap: 7px;
-  color: #102a32;
+  color: var(--sw-ink);
   font-size: 13px;
   font-weight: 600;
 }
 
 .adash-user-edit-grid label span {
-  color: #71858a;
+  color: var(--sw-muted);
   font-weight: 400;
 }
 
@@ -995,8 +995,8 @@
   border: 1px solid #d4dcda;
   border-radius: 8px;
   padding: 11px 12px;
-  background: #ffffff;
-  color: #102a32;
+  background: var(--sw-surface);
+  color: var(--sw-ink);
   font: inherit;
   font-weight: 400;
 }

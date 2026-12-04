@@ -85,3 +85,12 @@ code {
   padding: 4px 8px;
   background: var(--code-bg);
 }
+
+.renta-offline-banner,.renta-update-banner,.renta-announcement{position:relative;z-index:1000;display:flex;align-items:center;justify-content:center;gap:12px;padding:9px 16px;border-bottom:1px solid var(--sw-line);background:var(--sw-surface);color:var(--sw-ink);font-size:13px;text-align:center}
+.renta-offline-banner{background:#fff3df;color:#744b12;border-color:#ead5b4}
+.renta-update-banner{justify-content:space-between;background:var(--sw-green-soft)}
+.renta-announcement--warning{background:#fff3df;color:#744b12}
+.renta-announcement--critical{background:#fce9e7;color:#8b2520}
+.renta-announcement button{border:0;background:transparent;color:inherit;font-size:20px;cursor:pointer}
+.audit-viewer{display:grid;gap:14px}.audit-viewer>h2{margin:0;font-size:18px}.audit-viewer__filters{align-items:end}.audit-viewer__filters .sw-field{min-width:130px}.audit-viewer__count{margin:0;color:var(--sw-muted);font-size:12px}
+.renta-notifications-page{display:grid;gap:16px}.renta-notifications-summary{display:flex;align-items:baseline;gap:8px;padding:12px 0;border-bottom:1px solid var(--sw-line);font-size:13px}.renta-notifications-summary strong{font-size:22px}.renta-notifications-summary span{color:var(--sw-muted)}.renta-notification-list{display:grid;border-top:1px solid var(--sw-line)}.renta-notification{display:flex;align-items:flex-start;gap:12px;width:100%;padding:15px 12px;border:0;border-bottom:1px solid var(--sw-line);background:transparent;color:var(--sw-ink);text-align:left;cursor:pointer}.renta-notification:hover{background:var(--sw-soft)}.renta-notification__marker{flex:0 0 8px;width:8px;height:8px;margin-top:6px;border-radius:50%;background:transparent}.renta-notification.is-unread .renta-notification__marker{background:var(--sw-green)}.renta-notification__content{display:grid;gap:4px;min-width:0;flex:1}.renta-notification__content strong{font-size:13px}.renta-notification__content>span{color:var(--sw-ink-2);font-size:13px;line-height:1.45}.renta-notification__content small{color:var(--sw-muted);font-size:11px}.renta-notification__state{color:var(--sw-muted);font-size:11px}
