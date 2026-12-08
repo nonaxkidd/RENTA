@@ -82,7 +82,7 @@ const createUserSchema = z
       ctx.addIssue({
         code: "custom",
         path: ["email"],
-        message: "Owners and tenants must use a Gmail address (name@gmail.com).",
+        message: "Enter a valid email address.",
       });
     }
   });
@@ -212,6 +212,24 @@ async function guardAccountChange(
     const reason = "Only a superadmin can assign an administrator role.";
     await blockAccountChange(req, target, reason);
     return reason;
+  }
+
+  const removesLastStaff =
+    (target.defaultRole === "admin" || target.defaultRole === "superadmin") &&
+    target.status === "active" &&
+    (change === "deactivate" || change === "archive" || (change === "role" && nextRole && !["admin", "superadmin"].includes(nextRole)));
+
+  if (removesLastStaff) {
+    const others = await User.countDocuments({
+      defaultRole: { $in: ["admin", "superadmin"] },
+      status: "active",
+      _id: { $ne: target._id },
+    });
+    if (others === 0) {
+      const reason = "This is the last active administrator. Create another one first.";
+      await blockAccountChange(req, target, reason);
+      return reason;
+    }
   }
 
   const removesLastSuperadmin =
@@ -616,7 +634,7 @@ export async function updateUser(req: Request, res: Response) {
 
     const nextRole = role ?? target.defaultRole;
     if ((nextRole === "tenant" || nextRole === "owner") && !gmailSchema.safeParse(email).success) {
-      return res.status(400).json({ message: "Owners and tenants must use a Gmail address (name@gmail.com)." });
+      return res.status(400).json({ message: "Enter a valid email address." });
     }
 
     if (target.status === "archived") {
@@ -707,6 +725,7 @@ export async function setUserStatus(req: Request, res: Response) {
     if (action === "deactivate") {
       target.statusBeforeDeactivation = target.status;
       target.status = "suspended";
+      target.tokenVersion = (target.tokenVersion ?? 0) + 1;
     } else if (action === "reactivate") {
       target.status = target.statusBeforeDeactivation ?? fallbackStatus(target.defaultRole);
       target.statusBeforeDeactivation = undefined;
@@ -714,6 +733,7 @@ export async function setUserStatus(req: Request, res: Response) {
       target.statusBeforeArchive = target.status;
       target.status = "archived";
       target.archivedAt = new Date();
+      target.tokenVersion = (target.tokenVersion ?? 0) + 1;
     } else {
       target.status = target.statusBeforeArchive ?? fallbackStatus(target.defaultRole);
       target.statusBeforeArchive = undefined;

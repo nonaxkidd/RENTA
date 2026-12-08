@@ -1,14 +1,17 @@
+import { randomBytes } from "crypto";
 import jwt from "jsonwebtoken";
 import { Request, Response } from "express";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 
+import { AuditLog } from "../models/AuditLog";
+import { EmailOtp } from "../models/EmailOtp";
 import { User } from "../models/User";
 import { gmailSchema, phoneSchema } from "../utils/contact";
 import { issuePasswordResetOtp, issueRegistrationOtp, verifyEmailOtp, verifyRegistrationOtp } from "../services/otpService";
 
 // register logic
-const registerSchema = z.object({
+const registerSchema = z.strictObject({
   firstName: z.string().min(2),
   lastName: z.string().min(2),
   email: gmailSchema,
@@ -19,7 +22,7 @@ const registerSchema = z.object({
 
 const otpSchema = z.object({
   email: gmailSchema,
-  code: z.string().regex(/^\d{6}$/, "Enter the 6-digit code from Gmail."),
+  code: z.string().regex(/^\d{6}$/, "Enter the 6-digit code from your email."),
 });
 
 export async function register(req: Request, res: Response) {
@@ -71,14 +74,14 @@ export async function register(req: Request, res: Response) {
     } catch (error) {
       const cooldown = error instanceof Error && error.name === "OtpCooldown";
       return res.status(cooldown ? 429 : 502).json({
-        message: error instanceof Error ? error.message : "Could not send the Gmail verification code.",
+        message: error instanceof Error ? error.message : "Could not send the verification code.",
         needsOtp: true,
         email,
       });
     }
 
     return res.status(201).json({
-      message: "Check your Gmail for a 6-digit verification code.",
+      message: "Check your email for a 6-digit verification code.",
       needsOtp: true,
       email,
     });
@@ -96,10 +99,7 @@ function cleanEmail(value: unknown) {
   return value.replace(/[\u200B-\u200D\uFEFF\u00A0]/g, "").trim().toLowerCase();
 }
 
-function rejectLogin(res: Response, email: string, reason: "account" | "password") {
-  if (process.env.NODE_ENV !== "production") {
-    console.info(`Login rejected for ${email}: ${reason === "account" ? "no account" : "password"}`);
-  }
+function rejectLogin(res: Response) {
   return res.status(401).json({
     message: "Invalid email or password",
   });
@@ -129,7 +129,7 @@ export async function login(req: Request, res: Response) {
     }).select("+passwordHash");
 
     if (!user) {
-      return rejectLogin(res, email, "account");
+      return rejectLogin(res);
     }
 
     // Compare entered password with hashed password
@@ -140,12 +140,12 @@ export async function login(req: Request, res: Response) {
     }
 
     if (!passwordMatches) {
-      return rejectLogin(res, email, "password");
+      return rejectLogin(res);
     }
 
     if (user.emailVerified === false) {
       return res.status(403).json({
-        message: "Verify the code sent to your Gmail before logging in.",
+        message: "Verify the code sent to your email before logging in.",
         needsOtp: true,
       });
     }
@@ -174,6 +174,7 @@ export async function login(req: Request, res: Response) {
         userId: user._id.toString(),
         role: user.defaultRole,
         status: user.status,
+        tokenVersion: user.tokenVersion ?? 0,
       },
       secret,
       {
@@ -213,6 +214,7 @@ function signIn(user: {
   lastName: string;
   email: string;
   phone?: string;
+  tokenVersion?: number;
 }) {
   const secret = process.env.JWT_SECRET;
   if (!secret) {
@@ -224,6 +226,7 @@ function signIn(user: {
       userId: user._id.toString(),
       role: user.defaultRole,
       status: user.status,
+      tokenVersion: user.tokenVersion ?? 0,
     },
     secret,
     { expiresIn: "7d" }
@@ -276,8 +279,8 @@ export async function verifyOtp(req: Request, res: Response) {
 
     return res.json({
       message: user.defaultRole === "owner"
-        ? "Gmail verified. Submit your documents so an administrator can confirm you own or manage the property."
-        : "Gmail verified. You can now sign in.",
+        ? "Email verified. Submit your documents so an administrator can confirm you own or manage the property."
+        : "Email verified. You can now sign in.",
       ...signIn(user),
     });
   } catch (error) {
@@ -290,16 +293,16 @@ export async function resendOtp(req: Request, res: Response) {
   try {
     const result = z.object({ email: gmailSchema }).safeParse(req.body);
     if (!result.success) {
-      return res.status(400).json({ message: "Enter the Gmail address you registered with." });
+      return res.status(400).json({ message: "Enter the email address you registered with." });
     }
 
     const user = await User.findOne({ email: result.data.email });
     if (!user || user.emailVerified !== false) {
-      return res.json({ message: "If that Gmail address is waiting for a code, a new one has been sent." });
+      return res.json({ message: "If that email address is waiting for a code, a new one has been sent." });
     }
 
     await issueRegistrationOtp(user.email);
-    return res.json({ message: "A new code was sent to your Gmail." });
+    return res.json({ message: "A new code was sent to your email." });
   } catch (error) {
     const cooldown = error instanceof Error && error.name === "OtpCooldown";
     console.error("OTP resend error:", error);
@@ -335,11 +338,43 @@ export async function forgotPassword(req: Request, res: Response) {
   }
 }
 
-export async function resetPassword(req: Request, res: Response) {
+export async function verifyResetCode(req: Request, res: Response) {
   try {
     const result = z.object({
       email: z.string().trim().toLowerCase().email("Enter a valid email address."),
       code: z.string().regex(/^\d{6}$/, "Enter the 6-digit code."),
+    }).safeParse(req.body);
+    if (!result.success) {
+      return res.status(400).json({ message: result.error.issues[0]?.message ?? "Enter the 6-digit code." });
+    }
+
+    const outcome = await verifyEmailOtp(result.data.email, result.data.code, "reset");
+    const user = outcome === "ok" ? await User.findOne({ email: result.data.email }) : null;
+    if (!user) {
+      return res.status(400).json({ message: "That code is incorrect or has expired." });
+    }
+
+    const secret = process.env.JWT_SECRET;
+    if (!secret) throw new Error("JWT_SECRET is missing from .env");
+    const jti = randomBytes(16).toString("hex");
+    user.passwordResetJti = jti;
+    await user.save();
+    const resetToken = jwt.sign(
+      { purpose: "password-reset", userId: user._id.toString(), jti },
+      secret,
+      { expiresIn: "15m" }
+    );
+    return res.json({ message: "Code verified. Choose a new password.", resetToken });
+  } catch (error) {
+    console.error("Reset code error:", error);
+    return res.status(500).json({ message: "Server error" });
+  }
+}
+
+export async function resetPassword(req: Request, res: Response) {
+  try {
+    const result = z.object({
+      resetToken: z.string().min(20, "Verify the reset code before choosing a new password."),
       password: z.string().min(8, "Password must be at least 8 characters.").max(72),
     }).safeParse(req.body);
 
@@ -347,20 +382,37 @@ export async function resetPassword(req: Request, res: Response) {
       return res.status(400).json({ message: result.error.issues[0]?.message ?? "Invalid reset request." });
     }
 
-    const { email, code, password } = result.data;
-    const outcome = await verifyEmailOtp(email, code, "reset");
-    if (outcome !== "ok") {
-      return res.status(400).json({ message: "That code is incorrect or has expired." });
+    const secret = process.env.JWT_SECRET;
+    if (!secret) throw new Error("JWT_SECRET is missing from .env");
+    let payload: { purpose?: string; userId?: string; jti?: string };
+    try {
+      payload = jwt.verify(result.data.resetToken, secret) as { purpose?: string; userId?: string; jti?: string };
+    } catch {
+      return res.status(400).json({ message: "Verify the reset code before choosing a new password." });
+    }
+    if (payload.purpose !== "password-reset" || !payload.userId || !payload.jti) {
+      return res.status(400).json({ message: "Verify the reset code before choosing a new password." });
     }
 
-    const user = await User.findOne({ email }).select("+passwordHash");
-    if (!user) {
-      return res.status(400).json({ message: "That code is incorrect or has expired." });
+    const user = await User.findById(payload.userId).select("+passwordHash");
+    if (!user || user.passwordResetJti !== payload.jti) {
+      return res.status(400).json({ message: "Verify the reset code before choosing a new password." });
     }
 
-    user.passwordHash = await bcrypt.hash(password, 12);
+    user.passwordHash = await bcrypt.hash(result.data.password, 12);
+    user.passwordResetJti = undefined;
+    user.tokenVersion = (user.tokenVersion ?? 0) + 1;
     await user.save();
-    return res.json({ message: "If the code was correct, your password was updated." });
+    await EmailOtp.deleteMany({ email: user.email });
+    await AuditLog.create({
+      actorId: user._id,
+      actorName: `${user.firstName} ${user.lastName}`,
+      action: "Reset password",
+      targetType: "user",
+      targetId: user._id,
+      targetLabel: user.email,
+    });
+    return res.json({ message: "Your password was updated. Sign in with the new password." });
   } catch (error) {
     console.error("Reset password error:", error);
     return res.status(500).json({ message: "Server error" });

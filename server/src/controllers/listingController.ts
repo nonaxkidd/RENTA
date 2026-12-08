@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import { AuditLog } from "../models/AuditLog";
 import { Listing } from "../models/Listing";
 import { Payment } from "../models/Payment";
 import { Reservation } from "../models/Reservation";
@@ -12,6 +13,21 @@ import { imageSize } from "../utils/imageSize";
 import { requireObjectId } from "../utils/params";
 import { notify } from "../services/notify";
 import { runWithTransaction } from "../utils/dbTransaction";
+
+function pinMovedFar(fromLat: number, fromLng: number, toLat: number, toLng: number) {
+  const rad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = rad(toLat - fromLat);
+  const dLng = rad(toLng - fromLng);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(rad(fromLat)) * Math.cos(rad(toLat)) * Math.sin(dLng / 2) ** 2;
+  const km = 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return km > 1;
+}
+
+function priceNeedsReview(current: number, next: number) {
+  if (!Number.isFinite(next) || next <= 0) return true;
+  if (!Number.isFinite(current) || current <= 0) return true;
+  return Math.abs(next - current) / current > 0.5;
+}
 
 function readCoordinate(value: unknown): number | null {
   const number = typeof value === "number" ? value : Number(value);
@@ -114,8 +130,28 @@ export async function getListings(req: Request, res: Response) {
   try {
     const page = Math.max(1, Math.floor(Number(req.query.page) || 1));
     const limit = Math.min(50, Math.max(1, Math.floor(Number(req.query.limit) || 20)));
-    const sort: Record<string, 1 | -1> = req.query.sort === "price" ? { price: 1 } : { createdAt: -1 };
+    const sortKey = req.query.sort === "price_asc" || req.query.sort === "price_desc" || req.query.sort === "newest"
+      ? req.query.sort
+      : "newest";
+    const sort: Record<string, 1 | -1> = sortKey === "price_asc"
+      ? { price: 1 }
+      : sortKey === "price_desc"
+        ? { price: -1 }
+        : { createdAt: -1 };
     const q = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 80) : "";
+    const minPrice = req.query.minPrice === undefined || req.query.minPrice === "" ? null : Number(req.query.minPrice);
+    const maxPrice = req.query.maxPrice === undefined || req.query.maxPrice === "" ? null : Number(req.query.maxPrice);
+    if ((minPrice != null && !Number.isFinite(minPrice)) || (maxPrice != null && !Number.isFinite(maxPrice)) || (minPrice != null && minPrice < 0) || (maxPrice != null && maxPrice < 0)) {
+      return res.status(400).json({ message: "Enter a valid price range." });
+    }
+    if (minPrice != null && maxPrice != null && minPrice > maxPrice) {
+      return res.status(400).json({ message: "Minimum price cannot be higher than maximum price." });
+    }
+    const type = typeof req.query.type === "string" ? req.query.type.trim().slice(0, 40) : "";
+    const capacity = req.query.capacity === undefined || req.query.capacity === "" ? null : Number(req.query.capacity);
+    if (capacity != null && (!Number.isFinite(capacity) || capacity < 1)) {
+      return res.status(400).json({ message: "Enter a valid capacity." });
+    }
     const filter: Record<string, unknown> = {
       available: true,
       verified: true,
@@ -124,8 +160,16 @@ export async function getListings(req: Request, res: Response) {
     };
     if (q) {
       const pattern = new RegExp(escapeRegex(q), "i");
-      filter.$or = [{ title: pattern }, { barangay: pattern }, { type: pattern }];
+      filter.$or = [{ title: pattern }, { barangay: pattern }, { description: pattern }, { type: pattern }];
     }
+    if (minPrice != null || maxPrice != null) {
+      filter.price = {
+        ...(minPrice != null ? { $gte: minPrice } : {}),
+        ...(maxPrice != null ? { $lte: maxPrice } : {}),
+      };
+    }
+    if (type && type !== "All types") filter.type = type;
+    if (capacity != null) filter.capacity = { $gte: capacity };
     const [listings, total] = await Promise.all([
       Listing.find(filter).select("-reviewNote").sort(sort).skip((page - 1) * limit).limit(limit),
       Listing.countDocuments(filter),
@@ -279,7 +323,18 @@ export async function updateListing(req: Request, res: Response) {
       return res.status(400).json({ message: "The 360° photo link must start with http or https." });
     }
     const panoramaChanged = req.body.panoramaUrl !== undefined && panorama.url !== (listing.panoramaUrl ?? "");
-    const returnToReview = listing.verified && (priceChanged || titleChanged || descriptionChanged || barangayChanged || pinChanged || photoChanged || panoramaChanged);
+    const panoramasChanged = Boolean(rooms?.ok && JSON.stringify(rooms.items) !== JSON.stringify(listing.panoramas ?? []));
+    const priceValue = req.body.price === undefined ? null : Number(req.body.price);
+    const priceRisky = priceValue != null && priceNeedsReview(listing.price, priceValue);
+    const pinRisky = nextLat != null && nextLng != null && pinMovedFar(listing.lat, listing.lng, nextLat, nextLng);
+    const owner = listing.verified && listing.ownerId
+      ? await User.findById(listing.ownerId).select("status firstName lastName")
+      : null;
+    const ownerInactive = Boolean(listing.verified && (!owner || owner.status !== "active"));
+    const returnToReview = Boolean(listing.verified && (barangayChanged || pinRisky || priceRisky || ownerInactive));
+    const stayedLive = Boolean(listing.verified && !returnToReview && (
+      titleChanged || descriptionChanged || photoChanged || panoramaChanged || panoramasChanged || (priceChanged && !priceRisky) || (pinChanged && !pinRisky)
+    ));
 
     if (nextBarangay) listing.barangay = nextBarangay;
     if (nextLat != null && nextLng != null) {
@@ -318,13 +373,34 @@ export async function updateListing(req: Request, res: Response) {
           `${listing.title} was edited and is waiting for approval again.`,
           session
         )));
+      } else if (stayedLive) {
+        const note = [
+          titleChanged ? "title" : "",
+          descriptionChanged ? "description" : "",
+          priceChanged ? "price" : "",
+          photoChanged ? "photo" : "",
+          panoramaChanged || panoramasChanged ? "360 photo" : "",
+          pinChanged ? "pin" : "",
+        ].filter(Boolean).join(", ");
+        await AuditLog.create(
+          [{
+            actorId: req.auth?.userId,
+            actorName: owner ? `${owner.firstName} ${owner.lastName}` : "Owner",
+            action: "Updated approved listing",
+            targetType: "listing",
+            targetId: listing._id,
+            targetLabel: listing.title,
+            note: note || undefined,
+          }],
+          session ? { session } : undefined
+        );
       }
     });
 
     res.json({
       listing,
       message: returnToReview
-        ? "Saved. Title, description, price, location, photo, or 360° photo changes send an approved listing back to pending review."
+        ? "Saved. A location change or a large price change sends this listing back to review."
         : "Listing updated.",
     });
   } catch (error) {

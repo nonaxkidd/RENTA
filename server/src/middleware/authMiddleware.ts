@@ -8,6 +8,7 @@ interface TokenPayload {
   userId: string;
   role: UserRole;
   status: string;
+  tokenVersion?: number;
 }
 
 declare global {
@@ -45,8 +46,11 @@ export async function authenticate(
       secret
     ) as TokenPayload;
 
-    const user = await User.findById(payload.userId).select("defaultRole status");
+    const user = await User.findById(payload.userId).select("defaultRole status tokenVersion");
     if (!user) {
+      return res.status(401).json({ message: "Invalid or expired token" });
+    }
+    if ((payload.tokenVersion ?? 0) !== (user.tokenVersion ?? 0)) {
       return res.status(401).json({ message: "Invalid or expired token" });
     }
 

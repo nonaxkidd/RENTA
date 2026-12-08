@@ -58,4 +58,7 @@ const listingSchema = new Schema<IListing>(
   { timestamps: true }
 );
 
+listingSchema.index({ verified: 1, available: 1, archivedAt: 1, price: 1, createdAt: -1 });
+listingSchema.index({ title: 1, barangay: 1, type: 1 });
+
 export const Listing = mongoose.model<IListing>("Listing", listingSchema);

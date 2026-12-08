@@ -7,6 +7,7 @@ import {
   verifyOtp,
   resendOtp,
   forgotPassword,
+  verifyResetCode,
   resetPassword,
   updateProfile,
   changePassword,
@@ -36,6 +37,7 @@ router.post("/login", limit("RATE_LIMIT_LOGIN", 10, 100), login);
 router.post("/verify-otp", limit("RATE_LIMIT_VERIFY_OTP", 10, 100), verifyOtp);
 router.post("/resend-otp", limit("RATE_LIMIT_RESEND_OTP", 5, 100), resendOtp);
 router.post("/forgot-password", limit("RATE_LIMIT_FORGOT_PASSWORD", 5, 100), forgotPassword);
+router.post("/verify-reset-code", limit("RATE_LIMIT_VERIFY_OTP", 10, 100), verifyResetCode);
 router.post("/reset-password", limit("RATE_LIMIT_RESET_PASSWORD", 8, 100), resetPassword);
 router.patch("/me", authenticate, requireRole("tenant"), updateProfile);
 router.patch("/password", authenticate, requireRole("tenant"), changePassword);

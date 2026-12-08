@@ -8,10 +8,12 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { encodeEquirectJpeg } from "../utils/equirectJpeg";
 import { isFullSphere } from "../utils/stitchPanorama";
+import { AuditLog } from "../models/AuditLog";
 import { User } from "../models/User";
 import { VirtualTour } from "../models/VirtualTour";
 import { Payment } from "../models/Payment";
 import { Listing } from "../models/Listing";
+import { Notification } from "../models/Notification";
 
 let mongo: MongoMemoryServer;
 let app: Express;
@@ -114,8 +116,11 @@ describe("RENTA API", () => {
     expect(deactivated.status).toBe(200);
 
     const after = await request(app).get("/api/v1/notifications").set("Authorization", `Bearer ${tenantToken}`);
-    expect(after.status).toBe(403);
-    expect(after.body.code).toBe("ACCOUNT_BLOCKED");
+    expect(after.status).toBe(401);
+
+    const relogin = await request(app).post("/api/v1/auth/login").send({ email: tenant.email, password });
+    expect(relogin.status).toBe(403);
+    expect(relogin.body.code).toBe("ACCOUNT_BLOCKED");
   });
 
   it("approves a reservation, takes the mock payment, and marks the listing unavailable", async () => {
@@ -491,6 +496,128 @@ describe("RENTA API", () => {
     const storedListing = await Listing.findById(listingId);
     expect(storedListing?.verified).toBe(false);
     expect(storedListing?.reviewNote).toBe("Photo is unclear.");
+  });
+
+  it("keeps an approved listing live unless the place, price, or owner changes", async () => {
+    const owner = await makeUser("reapprove.owner@gmail.com", "owner", "09170001310");
+    const admin = await makeUser("reapprove.admin@renta.local", "admin", "09170001311");
+    const ownerToken = await login(owner.email);
+    const adminToken = await login(admin.email);
+    const listingId = await listingFor(ownerToken, "Stay live", 2000);
+    await request(app).patch(`/api/v1/admin/listings/${listingId}/review`).set("Authorization", `Bearer ${adminToken}`).send({ decision: "approve" });
+
+    const edited = await request(app).put(`/api/v1/listings/${listingId}`).set("Authorization", `Bearer ${ownerToken}`).send({
+      title: "Stay live renamed",
+      description: "A quieter description.",
+      price: 2500,
+      imageUrl: "https://example.com/renta-new-photo.jpg",
+      panoramaUrl: "https://example.com/renta-room.jpg",
+      lat: 13.361,
+      lng: 121.18,
+    });
+    expect(edited.status).toBe(200);
+    expect(edited.body.listing.verified).toBe(true);
+    const audit = await AuditLog.findOne({ targetId: listingId, action: "Updated approved listing" });
+    expect(audit?.note).toContain("description");
+    const queued = await Notification.countDocuments({ kind: "listing_pending_review", body: /Stay live renamed/ });
+    expect(queued).toBe(0);
+
+    const pricey = await request(app).put(`/api/v1/listings/${listingId}`).set("Authorization", `Bearer ${ownerToken}`).send({ price: 4000 });
+    expect(pricey.body.listing.verified).toBe(false);
+    await Listing.findByIdAndUpdate(listingId, { verified: true, price: 2000 });
+
+    const moved = await request(app).put(`/api/v1/listings/${listingId}`).set("Authorization", `Bearer ${ownerToken}`).send({ barangay: "Lalud" });
+    expect(moved.body.listing.verified).toBe(false);
+    await Listing.findByIdAndUpdate(listingId, { verified: true, barangay: "Ilaya" });
+
+    const far = await request(app).put(`/api/v1/listings/${listingId}`).set("Authorization", `Bearer ${ownerToken}`).send({ lat: 13.42, lng: 121.18 });
+    expect(far.body.listing.verified).toBe(false);
+    await Listing.findByIdAndUpdate(listingId, { verified: true, lat: 13.36, lng: 121.18 });
+
+    owner.status = "pending";
+    await owner.save();
+    const inactive = await request(app).put(`/api/v1/listings/${listingId}`).set("Authorization", `Bearer ${ownerToken}`).send({ description: "Still the same room." });
+    expect(inactive.body.listing.verified).toBe(false);
+
+    const freshId = await listingFor(ownerToken, "Never approved", 1800);
+    const stillNew = await request(app).put(`/api/v1/listings/${freshId}`).set("Authorization", `Bearer ${ownerToken}`).send({ description: "Updated draft." });
+    expect(stillNew.body.listing.verified).toBe(false);
+  });
+
+  it("rejects a password reset that has no verified code", async () => {
+    const lines: string[] = [];
+    const original = console.log;
+    console.log = (...args: unknown[]) => {
+      lines.push(args.map(String).join(" "));
+    };
+    const email = "reset.flow.tenant@gmail.com";
+    await makeUser(email, "tenant", "09170001320");
+    const started = await request(app).post("/api/v1/auth/forgot-password").send({ email });
+    expect(started.status).toBe(200);
+    expect(started.body.message).toBe("If that email is registered, we sent a 6-digit code. It expires in 10 minutes.");
+    const unknown = await request(app).post("/api/v1/auth/forgot-password").send({ email: "nobody.here@gmail.com" });
+    expect(unknown.body.message).toBe(started.body.message);
+
+    const skipped = await request(app).post("/api/v1/auth/reset-password").send({ password: "Newpass123!" });
+    expect(skipped.status).toBe(400);
+
+    const code = lines.join(" ").match(/(\d{6})/)?.[1];
+    expect(code).toBeTruthy();
+    const verified = await request(app).post("/api/v1/auth/verify-reset-code").send({ email, code });
+    expect(verified.status).toBe(200);
+    expect(verified.body.resetToken).toBeTruthy();
+    const reset = await request(app).post("/api/v1/auth/reset-password").send({
+      resetToken: verified.body.resetToken,
+      password: "Newpass123!",
+    });
+    expect(reset.status).toBe(200);
+    console.log = original;
+    const again = await request(app).post("/api/v1/auth/login").send({ email, password: "Newpass123!" });
+    expect(again.status).toBe(200);
+  });
+
+  it("filters and sorts public listings", async () => {
+    const owner = await makeUser("filter.owner@gmail.com", "owner", "09170001321");
+    const admin = await makeUser("filter.admin@renta.local", "admin", "09170001322");
+    const ownerToken = await login(owner.email);
+    const adminToken = await login(admin.email);
+    const cheap = await listingFor(ownerToken, "Filter cheap Ilaya", 1500);
+    const dear = await listingFor(ownerToken, "Filter dear studio", 9000);
+    await request(app).patch(`/api/v1/admin/listings/${cheap}/review`).set("Authorization", `Bearer ${adminToken}`).send({ decision: "approve" });
+    await request(app).patch(`/api/v1/admin/listings/${dear}/review`).set("Authorization", `Bearer ${adminToken}`).send({ decision: "approve" });
+
+    const ranged = await request(app).get("/api/v1/listings?q=Filter&minPrice=1000&maxPrice=2000&sort=price_asc");
+    expect(ranged.status).toBe(200);
+    const titles = (ranged.body.listings as { title: string }[]).map((item) => item.title);
+    expect(titles).toContain("Filter cheap Ilaya");
+    expect(titles).not.toContain("Filter dear studio");
+    expect(typeof ranged.body.total).toBe("number");
+
+    const backwards = await request(app).get("/api/v1/listings?minPrice=5000&maxPrice=1000");
+    expect(backwards.status).toBe(400);
+  });
+
+  it("blocks an owner from deciding another owner's reservation", async () => {
+    const owner = await makeUser("idor.owner@gmail.com", "owner", "09170001323");
+    const other = await makeUser("idor.other@gmail.com", "owner", "09170001324");
+    const tenant = await makeUser("idor.tenant@gmail.com", "tenant", "09170001325");
+    const admin = await makeUser("idor.admin@renta.local", "admin", "09170001326");
+    const ownerToken = await login(owner.email);
+    const otherToken = await login(other.email);
+    const tenantToken = await login(tenant.email);
+    const adminToken = await login(admin.email);
+    const listingId = await listingFor(ownerToken, "Idor room", 2500);
+    await request(app).patch(`/api/v1/admin/listings/${listingId}/review`).set("Authorization", `Bearer ${adminToken}`).send({ decision: "approve" });
+    const reserved = await request(app)
+      .post(`/api/v1/reservations/listings/${listingId}`)
+      .set("Authorization", `Bearer ${tenantToken}`)
+      .send({ intendedMoveIn: moveIn, occupants: 1 });
+    const reservationId = reserved.body.reservation._id as string;
+    const stolen = await request(app)
+      .patch(`/api/v1/reservations/${reservationId}/decision`)
+      .set("Authorization", `Bearer ${otherToken}`)
+      .send({ decision: "approve" });
+    expect(stolen.status).toBe(403);
   });
 
   it("blocks a normal admin from the audit log", async () => {

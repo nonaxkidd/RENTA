@@ -1,6 +1,7 @@
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
+import helmet from "helmet";
 import mongoose from "mongoose";
 import authRoutes from "./routes/authRoutes";
 import dashboardRoutes from "./routes/dashboardRoutes";
@@ -17,6 +18,8 @@ import { LISTING_DIR } from "./utils/files";
 import { paymongoWebhook } from "./controllers/paymentController";
 
 import { connectDB } from "./config/db";
+import { sanitizeInput } from "./middleware/sanitize";
+import { paymentProviderName } from "./services/payments";
 
 dotenv.config();
 
@@ -62,6 +65,7 @@ if (process.env.NODE_ENV !== "production") {
   allowedOrigins.add("https://localhost:5173");
 }
 
+app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
 app.use(cors({
   origin(origin, callback) {
     const allowed = !origin
@@ -79,7 +83,8 @@ app.post(
   express.raw({ type: "application/json" }),
   paymongoWebhook
 );
-app.use(express.json());
+app.use(express.json({ limit: "1mb" }));
+app.use(sanitizeInput);
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/dashboard", dashboardRoutes);
 app.use("/api/v1/listings", listingRoutes);
@@ -118,10 +123,22 @@ function refuseUnsafeProductionConfig() {
     console.error("Refusing to start: DOCUMENT_ENCRYPTION_KEY is required in production.");
     process.exit(1);
   }
-  if (process.env.PAYMONGO_MOCK === "true") {
-    console.error("Refusing to start: PAYMONGO_MOCK cannot be used in production.");
+  if (process.env.PAYMONGO_MOCK === "true" || paymentProviderName() === "sandbox") {
+    console.error("Refusing to start: sandbox payments cannot be used in production.");
     process.exit(1);
   }
+  const jwtSecret = process.env.JWT_SECRET || "";
+  if (jwtSecret.length < 32 || jwtSecret.includes("replace-with")) {
+    console.error("Refusing to start: JWT_SECRET must be set to a random string of at least 32 characters.");
+    process.exit(1);
+  }
+}
+
+function productionError(_err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) {
+  if (res.headersSent) return;
+  console.error(_err);
+  const message = process.env.NODE_ENV === "production" ? "Server error" : _err instanceof Error ? _err.message : "Server error";
+  res.status(500).json({ message });
 }
 
 async function startServer() {
@@ -132,6 +149,8 @@ async function startServer() {
     console.log(`RENTA server running at http://localhost:${PORT}`);
   });
 }
+
+app.use(productionError);
 
 if (process.env.NODE_ENV !== "test") {
   startServer();

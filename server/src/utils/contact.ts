@@ -1,17 +1,15 @@
 import { z } from "zod";
+import validator from "validator";
 
-export const gmailSchema = z
+export const emailSchema = z
   .string()
   .trim()
   .toLowerCase()
-  .email("Enter a valid email address.")
-  .refine((value) => value.endsWith("@gmail.com"), {
-    message: "Use a Gmail address, like name@gmail.com.",
-  });
+  .refine((value) => validator.isEmail(value), { message: "Enter a valid email address." });
+
+export const gmailSchema = emailSchema;
 
 export const phoneSchema = z
   .string()
   .trim()
   .regex(/^(09\d{9}|\+639\d{9})$/, "Use a Philippine mobile number: 09XXXXXXXXX or +639XXXXXXXXX.");
-
-export const emailSchema = z.string().trim().toLowerCase().email("Enter a valid email address.");

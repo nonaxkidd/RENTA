@@ -46,10 +46,10 @@ async function issueEmailOtp(email: string, purpose: OtpPurpose, subject: string
   try {
     await sendGmail(email, subject, textFor(code));
   } catch (error) {
-    const notConfigured = error instanceof Error && error.name === "GmailNotConfigured";
+    const notConfigured = error instanceof Error && (error.name === "MailNotConfigured" || error.name === "GmailNotConfigured");
     const devFallback = process.env.NODE_ENV !== "production" && process.env.OTP_LOG_CODE === "true";
     if (notConfigured && devFallback) {
-      console.log(`[RENTA] Gmail is not configured. OTP for ${email}: ${code}`);
+      console.log(`[RENTA] Email is not configured. OTP for ${email}: ${code}`);
       return;
     }
     await EmailOtp.deleteMany({ email, purpose });

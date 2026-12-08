@@ -31,6 +31,8 @@ export interface IUser {
   favorites: mongoose.Types.ObjectId[];
   history: { listing: mongoose.Types.ObjectId; viewedAt: Date }[];
   verification?: IVerification;
+  tokenVersion?: number;
+  passwordResetJti?: string;
 }
 
 const verificationSchema = new Schema<IVerification>(
@@ -91,6 +93,15 @@ const userSchema = new Schema<IUser>(
     emailVerified: {
       type: Boolean,
       default: true,
+    },
+
+    tokenVersion: {
+      type: Number,
+      default: 0,
+    },
+
+    passwordResetJti: {
+      type: String,
     },
 
     status: {

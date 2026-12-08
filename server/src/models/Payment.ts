@@ -8,7 +8,7 @@ export interface IPayment {
   tenantId: mongoose.Types.ObjectId;
   amount: number;
   currency: "PHP";
-  provider: "paymongo";
+  provider: "paymongo" | "sandbox";
   providerSessionId: string;
   checkoutUrl?: string;
   status: PaymentStatus;
@@ -23,7 +23,7 @@ const paymentSchema = new Schema<IPayment>(
     tenantId: { type: Schema.Types.ObjectId, ref: "User", required: true, index: true },
     amount: { type: Number, required: true, min: 1 },
     currency: { type: String, enum: ["PHP"], default: "PHP", required: true },
-    provider: { type: String, enum: ["paymongo"], default: "paymongo", required: true },
+    provider: { type: String, enum: ["paymongo", "sandbox"], default: "paymongo", required: true },
     providerSessionId: { type: String, required: true },
     checkoutUrl: { type: String },
     status: {

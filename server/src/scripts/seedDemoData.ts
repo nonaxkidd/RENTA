@@ -69,6 +69,7 @@ async function placeholderUrl() {
 }
 
 async function main() {
+  if (process.env.NODE_ENV === "production") throw new Error("Refusing to seed while NODE_ENV=production.");
   if (!process.env.MONGODB_URI) throw new Error("MONGODB_URI is missing from .env");
   await mongoose.connect(process.env.MONGODB_URI);
 
