@@ -1,4 +1,5 @@
-import "./ConfirmDialog.css";
+import { Button } from "./ui/Button";
+import { Modal } from "./ui/Modal";
 
 export type ConfirmDialogProps = {
   open: boolean;
@@ -31,38 +32,24 @@ function ConfirmDialog({
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
-  if (!open) return null;
-
   return (
-    <div className="confirm-overlay" role="presentation" onClick={() => !busy && onCancel()}>
-      <div className="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="confirm-title" onClick={(event) => event.stopPropagation()}>
-        <h3 id="confirm-title">{title}</h3>
-        <p>{message}</p>
-        {onNoteChange && (
-          <label className="confirm-note">
-            {noteRequired ? `${noteLabel} (required)` : `${noteLabel} (optional)`}
-            <textarea
-              rows={3}
-              value={note}
-              onChange={(event) => onNoteChange(event.target.value)}
-              disabled={busy}
-            />
-          </label>
-        )}
-        {error && <p className="confirm-error">{error}</p>}
-        <div className="confirm-actions">
-          <button type="button" className="confirm-cancel" onClick={onCancel} disabled={busy}>Cancel</button>
-          <button
-            type="button"
-            className={tone === "danger" ? "confirm-submit danger" : "confirm-submit"}
-            onClick={onConfirm}
-            disabled={busy || (noteRequired && !note.trim())}
-          >
-            {busy ? "Working…" : confirmLabel}
-          </button>
-        </div>
+    <Modal open={open} title={title} busy={busy} onClose={onCancel}>
+      <h3 id="confirm-title">{title}</h3>
+      <p>{message}</p>
+      {onNoteChange && (
+        <label className="renta-field" htmlFor="confirm-note">
+          <span>{noteRequired ? `${noteLabel} (required)` : `${noteLabel} (optional)`}</span>
+          <textarea id="confirm-note" rows={3} value={note} onChange={(event) => onNoteChange(event.target.value)} disabled={busy} />
+        </label>
+      )}
+      {error && <p className="error" role="alert">{error}</p>}
+      <div style={{ display: "flex", gap: 8, marginTop: 16 }}>
+        <Button type="button" tone="ghost" onClick={onCancel} disabled={busy}>Cancel</Button>
+        <Button type="button" tone={tone === "danger" ? "danger" : "primary"} onClick={onConfirm} busy={busy} disabled={noteRequired && !note.trim()}>
+          {confirmLabel}
+        </Button>
       </div>
-    </div>
+    </Modal>
   );
 }
 

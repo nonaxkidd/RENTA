@@ -3,6 +3,7 @@ import type { FormEvent, ReactNode } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import api from "../services/api";
 import ConfirmDialog from "../components/ConfirmDialog";
+import { StateBlock } from "../components/ui/StateBlock";
 import { contactFieldError } from "../utils/contact";
 import "./AdminDashboard.css";
 
@@ -480,7 +481,8 @@ function SidebarItem({
     <button
       className={active ? "adash-sidebar-item active" : "adash-sidebar-item"}
       onClick={onClick}
-      title={expanded ? undefined : label}
+      title={label}
+      aria-label={label}
     >
       <span className="adash-sidebar-icon">
         <Icon name={icon} />
@@ -493,19 +495,15 @@ function SidebarItem({
 }
 
 function renderAsync<T>(
-  hook: { data: T | null; error: string },
+  hook: { data: T | null; error: string; reload: () => void },
   render: (data: T) => ReactNode
 ): ReactNode {
   if (hook.error) {
-    return (
-      <div className="adash-empty">
-        <p className="adash-empty-title">{hook.error}</p>
-      </div>
-    );
+    return <StateBlock error={hook.error} onRetry={hook.reload} />;
   }
 
   if (!hook.data) {
-    return <p className="adash-muted">Loading…</p>;
+    return <StateBlock loading />;
   }
 
   return render(hook.data);
@@ -520,6 +518,15 @@ function AdminDashboard() {
   const user: RentaUser = storedUser ? JSON.parse(storedUser) : {};
 
   const [sidebarExpanded, setSidebarExpanded] = useState(false);
+  const [wideNav, setWideNav] = useState(() => window.matchMedia("(min-width: 900px)").matches);
+  const showNavLabels = sidebarExpanded || wideNav;
+
+  useEffect(() => {
+    const media = window.matchMedia("(min-width: 900px)");
+    const onChange = () => setWideNav(media.matches);
+    media.addEventListener("change", onChange);
+    return () => media.removeEventListener("change", onChange);
+  }, []);
   const [activeView, setActiveView] = useState<ActiveView>("overview");
   const [ownerFilter, setOwnerFilter] = useState<OwnerFilter>("awaiting_review");
   const [listingFilter, setListingFilter] = useState<ListingFilter>("unverified");
@@ -624,6 +631,17 @@ function AdminDashboard() {
     if (reviewBusy) return;
     setReviewTarget(null);
   }
+
+  useEffect(() => {
+    if (!reviewTarget && !editingId) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      if (reviewTarget && !reviewBusy) setReviewTarget(null);
+      if (editingId && !userBusy) setEditingId(null);
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [reviewTarget, editingId, reviewBusy, userBusy]);
 
   async function submitReview() {
     if (!reviewTarget || !reviewMeta) return;
@@ -1197,7 +1215,7 @@ function AdminDashboard() {
           <form className="adash-inline-form" onSubmit={createAccount}>
             <input placeholder="First name" value={userForm.firstName} onChange={(event) => setUserForm({ ...userForm, firstName: event.target.value })} required />
             <input placeholder="Last name" value={userForm.lastName} onChange={(event) => setUserForm({ ...userForm, lastName: event.target.value })} required />
-            <input type="email" placeholder="name@gmail.com" value={userForm.email} onChange={(event) => setUserForm({ ...userForm, email: event.target.value })} required />
+            <input type="email" placeholder="name@email.com" value={userForm.email} onChange={(event) => setUserForm({ ...userForm, email: event.target.value })} required />
             <input placeholder="09XXXXXXXXX" value={userForm.phone} onChange={(event) => setUserForm({ ...userForm, phone: event.target.value })} required />
             <select value={userForm.role} onChange={(event) => setUserForm({ ...userForm, role: event.target.value })}>
               <option value="tenant">Tenant</option>
@@ -1328,13 +1346,13 @@ function AdminDashboard() {
       </header>
 
       <div className="adash-body">
-        <aside className={sidebarExpanded ? "adash-sidebar expanded" : "adash-sidebar"}>
+        <aside className={showNavLabels ? "adash-sidebar expanded" : "adash-sidebar"}>
           <div className="adash-sidebar-section">
             <SidebarItem
               icon="grid"
               label="Overview"
               active={activeView === "overview"}
-              expanded={sidebarExpanded}
+              expanded={showNavLabels}
               onClick={() => setActiveView("overview")}
             />
           </div>
@@ -1342,12 +1360,12 @@ function AdminDashboard() {
           <div className="adash-sidebar-divider" />
 
           <div className="adash-sidebar-section">
-            {sidebarExpanded && <span className="adash-sidebar-label">Review</span>}
+            {showNavLabels && <span className="adash-sidebar-label">Review</span>}
             <SidebarItem
               icon="shield"
               label="Owner verification"
               active={activeView === "owners"}
-              expanded={sidebarExpanded}
+              expanded={showNavLabels}
               badge={awaitingCount}
               onClick={() => openOwners("awaiting_review")}
             />
@@ -1355,7 +1373,7 @@ function AdminDashboard() {
               icon="building"
               label="Listing approvals"
               active={activeView === "listings"}
-              expanded={sidebarExpanded}
+              expanded={showNavLabels}
               badge={unverifiedCount}
               onClick={() => openListings("unverified")}
             />
@@ -1364,12 +1382,12 @@ function AdminDashboard() {
           <div className="adash-sidebar-divider" />
 
           <div className="adash-sidebar-section">
-            {sidebarExpanded && <span className="adash-sidebar-label">Insights</span>}
+            {showNavLabels && <span className="adash-sidebar-label">Insights</span>}
             <SidebarItem
               icon="chart"
               label="Reports"
               active={activeView === "reports"}
-              expanded={sidebarExpanded}
+              expanded={showNavLabels}
               onClick={() => setActiveView("reports")}
             />
             {user.role === "superadmin" && (
@@ -1377,7 +1395,7 @@ function AdminDashboard() {
                 icon="clipboard"
                 label="Audit log"
                 active={activeView === "audit"}
-                expanded={sidebarExpanded}
+                expanded={showNavLabels}
                 onClick={() => setActiveView("audit")}
               />
             )}
@@ -1386,19 +1404,19 @@ function AdminDashboard() {
           <div className="adash-sidebar-divider" />
 
           <div className="adash-sidebar-section">
-            {sidebarExpanded && <span className="adash-sidebar-label">Manage</span>}
+            {showNavLabels && <span className="adash-sidebar-label">Manage</span>}
             <SidebarItem
               icon="users"
               label="Users"
               active={activeView === "users"}
-              expanded={sidebarExpanded}
+              expanded={showNavLabels}
               onClick={() => setActiveView("users")}
             />
             <SidebarItem
               icon="clipboard"
               label="Payments"
               active={activeView === "payments"}
-              expanded={sidebarExpanded}
+              expanded={showNavLabels}
               onClick={() => setActiveView("payments")}
             />
           </div>
@@ -1406,12 +1424,12 @@ function AdminDashboard() {
           <div className="adash-sidebar-divider" />
 
           <div className="adash-sidebar-section">
-            {sidebarExpanded && <span className="adash-sidebar-label">You</span>}
+            {showNavLabels && <span className="adash-sidebar-label">You</span>}
             <SidebarItem
               icon="user"
               label={user.firstName ?? "Account"}
               active={activeView === "account"}
-              expanded={sidebarExpanded}
+              expanded={showNavLabels}
               onClick={() => setActiveView("account")}
             />
           </div>
@@ -1421,7 +1439,7 @@ function AdminDashboard() {
               icon="power"
               label="Log out"
               active={false}
-              expanded={sidebarExpanded}
+              expanded={showNavLabels}
               onClick={handleLogout}
             />
           </div>

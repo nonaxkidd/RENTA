@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import ListingImage from "../components/ListingImage";
 import { MapContainer, TileLayer } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import { LockToCalapan } from "../components/BarangayPinMap";
@@ -16,6 +17,7 @@ interface ApiListing {
   verified: boolean;
   imageUrl?: string;
   panoramaUrl?: string;
+  panoramas?: { label: string; url: string }[];
   lat: number;
   lng: number;
   updatedAt: string;
@@ -32,11 +34,11 @@ function formatRelativeTime(dateString: string) {
 }
 
 function Landing() {
+  const navigate = useNavigate();
   const GAP = 24; // must match .carousel-track gap in Landing.css
 
   const [listings, setListings] = useState<ApiListing[]>([]);
   const [searchText, setSearchText] = useState("");
-  const [searchQuery, setSearchQuery] = useState("");
   const [carouselLoading, setCarouselLoading] = useState(true);
   const [listingsError, setListingsError] = useState("");
 
@@ -75,9 +77,7 @@ function Landing() {
 
     async function loadListings() {
       try {
-        const params = new URLSearchParams({ limit: "50" });
-        if (searchQuery.trim()) params.set("q", searchQuery.trim());
-        const response = await api.get(`/listings?${params.toString()}`);
+        const response = await api.get("/listings?limit=50");
         if (!cancelled) {
           setListings(response.data.listings);
         }
@@ -96,7 +96,7 @@ function Landing() {
     return () => {
       cancelled = true;
     };
-  }, [searchQuery]);
+  }, []);
 
   // Measure exact pixel width per card (accounts for the gap correctly)
   useEffect(() => {
@@ -192,7 +192,7 @@ function Landing() {
             locations, and photos.
           </p>
 
-          <form className="hero-search" onSubmit={(event) => { event.preventDefault(); setSearchQuery(searchText); setIndex(cardsPerView); }}>
+          <form className="hero-search" onSubmit={(event) => { event.preventDefault(); navigate(`/browse?q=${encodeURIComponent(searchText.trim())}`); }}>
             <input type="text" placeholder="Search title, barangay, or type" value={searchText} onChange={(event) => setSearchText(event.target.value)} />
             <button type="submit">
               Explore rentals <span className="button-arrow">↗</span>
@@ -202,7 +202,7 @@ function Landing() {
           <div className="hero-stats">
             <div><strong>{activeListingsCount}</strong> Active listings</div>
             <div><strong>{barangaysMappedCount}</strong> Barangays mapped</div>
-            <div><strong>{shownListings.filter((listing) => listing.imageUrl).length}</strong> Photos</div>
+            <div><strong>{shownListings.filter((listing) => (listing.panoramas && listing.panoramas.length > 0) || listing.panoramaUrl).length}</strong> 360° tours</div>
           </div>
         </div>
 
@@ -281,18 +281,7 @@ function Landing() {
                   style={{ width: shownListings.length <= cardsPerView ? Math.min(cardStep - GAP, 420) : cardStep - GAP }}
                 >
                   <div className="listing-thumb">
-                    {listing.imageUrl ? (
-                      <img
-                        className="listing-thumb-image"
-                        src={listing.imageUrl}
-                        alt={listing.title}
-                        loading="lazy"
-                      />
-                    ) : (
-                      <div className="listing-thumb-placeholder" aria-label="No listing photo available">
-                        Photo unavailable
-                      </div>
-                    )}
+                    <ListingImage className="listing-thumb-image" src={listing.imageUrl} alt={listing.title} />
                     {listing.verified && <span className="verified-pill">Verified owner</span>}
                   </div>
                   <div className="listing-info">

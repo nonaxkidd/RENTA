@@ -6,6 +6,8 @@ import { LockToCalapan } from "../components/BarangayPinMap";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import api from "../services/api";
+import ListingImage from "../components/ListingImage";
+import { StateBlock } from "../components/ui/StateBlock";
 import { CompareBar, CompareToggle } from "../components/CompareWidgets";
 import { NotificationList, useNotificationFeed } from "../components/NotificationList";
 import type { CompareItem } from "../components/CompareWidgets";
@@ -28,6 +30,7 @@ interface ApiListing {
   price: number;
   transparency: number;
   verified: boolean;
+  imageUrl?: string;
   capacity: number;
   lat: number;
   lng: number;
@@ -43,12 +46,6 @@ interface HistoryEntry {
 const CALAPAN_CENTER: [number, number] = [13.4117, 121.1803];
 
 const TYPE_OPTIONS = ["All types", "Private room", "Studio unit", "1BR unit", "2BR unit", "Bedspace"];
-const PRICE_OPTIONS = [
-  { label: "Any price", min: 0, max: Infinity },
-  { label: "Under ₱5,000", min: 0, max: 5000 },
-  { label: "₱5,000 - ₱8,000", min: 5000, max: 8000 },
-  { label: "Over ₱8,000", min: 8000, max: Infinity },
-];
 const CAPACITY_OPTIONS = ["Any capacity", "1 person", "2 people", "3+ people"];
 
 const COMPARE_KEY = "renta_compare";
@@ -228,7 +225,9 @@ function TenantDashboard() {
 
   const [query, setQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState(TYPE_OPTIONS[0]);
-  const [priceFilter, setPriceFilter] = useState(PRICE_OPTIONS[0].label);
+  const [minPrice, setMinPrice] = useState("");
+  const [maxPrice, setMaxPrice] = useState("");
+  const [priceError, setPriceError] = useState("");
   const [capacityFilter, setCapacityFilter] = useState(CAPACITY_OPTIONS[0]);
   const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
@@ -278,10 +277,19 @@ function TenantDashboard() {
     let cancelled = false;
     const handle = window.setTimeout(async () => {
       try {
-        const params = new URLSearchParams({ limit: "50" });
+        const params = new URLSearchParams({ limit: "50", sort: "newest" });
         const q = query.trim();
         if (q) params.set("q", q);
-        const response = await api.get(`/listings?${params.toString()}`);
+        if (typeFilter !== "All types") params.set("type", typeFilter);
+        if (capacityFilter === "3+ people") params.set("capacity", "3");
+        if (minPrice !== "" && maxPrice !== "" && Number(minPrice) > Number(maxPrice)) {
+          if (!cancelled) setPriceError("Minimum price cannot be higher than maximum price.");
+          return;
+        }
+        if (!cancelled) setPriceError("");
+        if (minPrice !== "") params.set("minPrice", minPrice);
+        if (maxPrice !== "") params.set("maxPrice", maxPrice);
+        const response = await api.get(`/listings?${query ? params.toString() : params.toString()}`);
         if (!cancelled) {
           setRealListings(response.data.listings);
           setRealListingsError("");
@@ -297,7 +305,7 @@ function TenantDashboard() {
       cancelled = true;
       window.clearTimeout(handle);
     };
-  }, [query]);
+  }, [query, typeFilter, capacityFilter, minPrice, maxPrice]);
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -383,7 +391,9 @@ function TenantDashboard() {
     setActiveView("discover");
     setQuery("");
     setTypeFilter(TYPE_OPTIONS[0]);
-    setPriceFilter(PRICE_OPTIONS[0].label);
+    setMinPrice("");
+    setMaxPrice("");
+    setPriceError("");
     setCapacityFilter(CAPACITY_OPTIONS[0]);
     setVerifiedOnly(false);
     setHasSearched(false);
@@ -420,12 +430,9 @@ function TenantDashboard() {
     navigate(`/compare?a=${compareItems[0].id}&b=${compareItems[1].id}`);
   }
 
-  const activePriceRange = PRICE_OPTIONS.find((p) => p.label === priceFilter) ?? PRICE_OPTIONS[0];
-
   const filteredListings = useMemo(() => {
     return realListings.filter((listing) => {
       const matchesType = typeFilter === "All types" || listing.type === typeFilter;
-      const matchesPrice = listing.price >= activePriceRange.min && listing.price <= activePriceRange.max;
       const matchesCapacity =
         capacityFilter === "Any capacity" ||
         (capacityFilter === "1 person" && listing.capacity === 1) ||
@@ -433,9 +440,9 @@ function TenantDashboard() {
         (capacityFilter === "3+ people" && listing.capacity >= 3);
       const matchesVerified = !verifiedOnly || listing.verified;
 
-      return matchesType && matchesPrice && matchesCapacity && matchesVerified;
+      return matchesType && matchesCapacity && matchesVerified;
     });
-  }, [realListings, typeFilter, activePriceRange, capacityFilter, verifiedOnly]);
+  }, [realListings, typeFilter, capacityFilter, verifiedOnly]);
 
   function handleSearchSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -445,7 +452,9 @@ function TenantDashboard() {
   function clearFilters() {
     setQuery("");
     setTypeFilter(TYPE_OPTIONS[0]);
-    setPriceFilter(PRICE_OPTIONS[0].label);
+    setMinPrice("");
+    setMaxPrice("");
+    setPriceError("");
     setCapacityFilter(CAPACITY_OPTIONS[0]);
     setVerifiedOnly(false);
     setHasSearched(false);
@@ -463,6 +472,7 @@ function TenantDashboard() {
           className="bracket-listing-card"
         >
           <div className="bracket-listing-thumb">
+            <ListingImage src={listing.imageUrl} alt={listing.title} />
             <span className="bracket-tour-badge">{listing.panoramas && listing.panoramas.length > 0 ? "Inside" : "Photos"}</span>
             {listing.verified && <span className="bracket-verified-tag">Verified</span>}
           </div>
@@ -531,7 +541,7 @@ function TenantDashboard() {
     }
 
     if (savedError) {
-      return <p className="bracket-empty">{savedError}</p>;
+      return <StateBlock error={savedError} onRetry={() => { setSavedLoaded(false); setSavedError(""); }} />;
     }
 
     if (savedListings.length === 0) {
@@ -567,7 +577,7 @@ function TenantDashboard() {
     }
 
     if (historyError) {
-      return <p className="bracket-empty">{historyError}</p>;
+      return <StateBlock error={historyError} onRetry={() => { setHistoryLoaded(false); setHistoryError(""); }} />;
     }
 
     // Skip entries whose listing no longer exists (e.g. after re-seeding)
@@ -680,9 +690,9 @@ function TenantDashboard() {
             <button
               className={activeView === "discover" ? "yt-sidebar-item active" : "yt-sidebar-item"}
               onClick={goToDiscover}
-            >
+             title="Discover" aria-label="Discover">
               <IconHome />
-              {sidebarExpanded && <span>Discover</span>}
+              <span className="renta-nav-label">Discover</span>
             </button>
           </div>
 
@@ -693,37 +703,47 @@ function TenantDashboard() {
             <button
               className={activeView === "saved" ? "yt-sidebar-item active" : "yt-sidebar-item"}
               onClick={() => goToView("saved")}
+              title="Saved"
+              aria-label="Saved"
             >
               <IconHeart />
-              {sidebarExpanded && <span>Saved</span>}
+              <span className="renta-nav-label">Saved</span>
             </button>
             <button
               className={activeView === "history" ? "yt-sidebar-item active" : "yt-sidebar-item"}
               onClick={() => goToView("history")}
+              title="History"
+              aria-label="History"
             >
               <IconClock />
-              {sidebarExpanded && <span>History</span>}
+              <span className="renta-nav-label">History</span>
             </button>
             <button
               className={activeView === "reservations" ? "yt-sidebar-item active" : "yt-sidebar-item"}
               onClick={() => goToView("reservations")}
+              title="Reservations"
+              aria-label="Reservations"
             >
               <IconClock />
-              {sidebarExpanded && <span>Reservations</span>}
+              <span className="renta-nav-label">Reservations</span>
             </button>
             <button
               className={activeView === "notifications" ? "yt-sidebar-item active" : "yt-sidebar-item"}
               onClick={() => goToView("notifications")}
+              title="Notifications"
+              aria-label="Notifications"
             >
               <IconBell />
-              {sidebarExpanded && <span>Notifications{notifications.unread > 0 ? ` (${notifications.unread})` : ""}</span>}
+              <span className="renta-nav-label">Notifications{notifications.unread > 0 ? ` (${notifications.unread})` : ""}</span>
             </button>
             <button
               className={activeView === "account" ? "yt-sidebar-item active" : "yt-sidebar-item"}
               onClick={() => goToView("account")}
+              title={user.firstName ?? "Account"}
+              aria-label={user.firstName ?? "Account"}
             >
               <IconUser />
-              {sidebarExpanded && <span>{user.firstName ?? "Account"}</span>}
+              <span className="renta-nav-label">{user.firstName ?? "Account"}</span>
             </button>
           </div>
 
@@ -734,18 +754,18 @@ function TenantDashboard() {
             {explorableTypes.map((type) => {
               const TypeIcon = TYPE_ICONS[type] ?? IconDoor;
               return (
-                <button key={type} className="yt-sidebar-item" onClick={() => exploreType(type)}>
+                <button key={type} className="yt-sidebar-item" onClick={() => exploreType(type)} title={type} aria-label={type}>
                   <TypeIcon />
-                  {sidebarExpanded && <span>{type}</span>}
+                  <span className="renta-nav-label">{type}</span>
                 </button>
               );
             })}
           </div>
 
           <div className="yt-sidebar-section yt-sidebar-bottom">
-            <button className="yt-sidebar-item" onClick={handleLogout}>
+            <button className="yt-sidebar-item" onClick={handleLogout} title="Log out" aria-label="Log out">
               <IconPower />
-              {sidebarExpanded && <span>Log out</span>}
+              <span className="renta-nav-label">Log out</span>
             </button>
           </div>
         </aside>
@@ -793,9 +813,9 @@ function TenantDashboard() {
                       {TYPE_OPTIONS.map((option) => <option key={option} value={option}>{option}</option>)}
                     </select>
 
-                    <select value={priceFilter} onChange={(e) => { setPriceFilter(e.target.value); setHasSearched(true); }}>
-                      {PRICE_OPTIONS.map((option) => <option key={option.label} value={option.label}>{option.label}</option>)}
-                    </select>
+                    <input type="number" min={0} placeholder="Min" value={minPrice} onChange={(event) => { setMinPrice(event.target.value); setHasSearched(true); }} aria-label="Minimum price" />
+                    <input type="number" min={0} placeholder="Max" value={maxPrice} onChange={(event) => { setMaxPrice(event.target.value); setHasSearched(true); }} aria-label="Maximum price" />
+                    {priceError && <p className="empty-text">{priceError}</p>}
 
                     <select value={capacityFilter} onChange={(e) => { setCapacityFilter(e.target.value); setHasSearched(true); }}>
                       {CAPACITY_OPTIONS.map((option) => <option key={option} value={option}>{option}</option>)}
@@ -840,6 +860,7 @@ function TenantDashboard() {
                       {filteredListings.map((listing) => (
                         <div className="result-card" key={listing._id}>
                           <div className="result-thumb">
+                            <ListingImage src={listing.imageUrl} alt={listing.title} />
                             {listing.verified && <span className="verified-badge">Verified</span>}
                           </div>
                           <div className="result-info">

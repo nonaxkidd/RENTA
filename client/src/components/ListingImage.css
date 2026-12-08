@@ -1,0 +1,39 @@
+.listing-image,
+.listing-image-fallback {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.listing-image-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #d7e3df;
+  color: #3d5c56;
+  font-size: 13px;
+}
+
+.detail-hero,
+.bracket-listing-thumb,
+.result-thumb,
+.odash-listing-thumb,
+.listing-thumb {
+  position: relative;
+  overflow: hidden;
+}
+
+.detail-hero .listing-image,
+.detail-hero .listing-image-fallback,
+.bracket-listing-thumb .listing-image,
+.bracket-listing-thumb .listing-image-fallback,
+.result-thumb .listing-image,
+.result-thumb .listing-image-fallback,
+.odash-listing-thumb .listing-image,
+.odash-listing-thumb .listing-image-fallback,
+.listing-thumb .listing-image,
+.listing-thumb .listing-image-fallback {
+  position: absolute;
+  inset: 0;
+}

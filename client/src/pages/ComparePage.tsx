@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import ListingImage from "../components/ListingImage";
 import api from "../services/api";
 import "./ComparePage.css";
 
@@ -195,15 +196,9 @@ function ComparePage() {
           <div className="cmpg-row cmpg-head">
             <div className="cmpg-label" />
             {pair.map((listing) => {
-              const image = safeImage(listing.imageUrl);
-
               return (
                 <div className="cmpg-listing-card" key={listing._id}>
-                  {image ? (
-                    <img className="cmpg-photo" src={image} alt={listing.title} />
-                  ) : (
-                    <div className="cmpg-photo placeholder">No photo</div>
-                  )}
+                  <ListingImage className="cmpg-photo" src={safeImage(listing.imageUrl) || undefined} alt={listing.title} />
                   <div className="cmpg-listing-body">
                     <Link to={`/listings/${listing._id}`} className="cmpg-listing-title">
                       {listing.title}

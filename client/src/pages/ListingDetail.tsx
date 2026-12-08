@@ -6,6 +6,7 @@ import { LockToCalapan } from "../components/BarangayPinMap";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import api from "../services/api";
+import ListingImage from "../components/ListingImage";
 import { hasRoomTour } from "../components/panoramaRooms";
 import type { RoomPanorama } from "../components/panoramaRooms";
 import { hasVirtualTour } from "../components/tourShots";
@@ -297,9 +298,8 @@ function ListingDetail() {
         </Link>
       </nav>
 
-      <div
-        className="detail-hero"
-        style={listing.imageUrl ? { backgroundImage: `url(${listing.imageUrl})` } : undefined}>
+      <div className="detail-hero">
+        <ListingImage src={listing.imageUrl} alt={listing.title} />
         {listing.verified && <span className="detail-verified-badge">Verified owner</span>}
         {hasRoomTour(listing.panoramas) && (
           <button type="button" className="detail-tour-badge detail-tour-trigger" onClick={() => setRoomTourOpen(true)}>

@@ -6,6 +6,8 @@ import BarangayPinMap from "../components/BarangayPinMap";
 import { NotificationList, useNotificationFeed } from "../components/NotificationList";
 import PhoneTour from "../components/PhoneTour";
 import ConfirmDialog from "../components/ConfirmDialog";
+import { StateBlock } from "../components/ui/StateBlock";
+import ListingImage from "../components/ListingImage";
 import "./OwnerDashboard.css";
 
 interface RentaUser {
@@ -590,9 +592,9 @@ function OwnerDashboard() {
           <h2>{FILTER_LABELS[listingFilter]}</h2>
 
           {loading ? (
-            <p className="odash-muted">Loading your listings...</p>
+            <StateBlock loading />
           ) : error ? (
-            <p className="odash-muted">{error}</p>
+            <StateBlock error={error} onRetry={() => void loadMyListings()} />
           ) : listings.length === 0 ? (
             <div className="odash-empty">
               <p className="odash-empty-title">You haven't created any listings yet.</p>
@@ -608,10 +610,8 @@ function OwnerDashboard() {
             <div className="odash-listing-grid">
               {visibleListings.map((listing) => (
                 <div className="odash-listing-card" key={listing._id}>
-                  <div
-                    className="odash-listing-thumb"
-                    style={listing.imageUrl ? { backgroundImage: `url(${listing.imageUrl})` } : undefined}
-                  >
+                  <div className="odash-listing-thumb">
+                    <ListingImage src={listing.imageUrl} alt={listing.title} />
                     <span className={listing.verified ? "odash-badge verified" : listing.reviewNote ? "odash-badge rejected" : "odash-badge pending"}>
                       {listing.verified ? "Verified" : listing.reviewNote ? "Disapproved" : "Pending review"}
                     </span>
@@ -820,9 +820,11 @@ function OwnerDashboard() {
             <button
               className={sidebarItemClass(activeView === "listings" && listingFilter === "all")}
               onClick={() => goToListings("all")}
+              title="My listings"
+              aria-label="My listings"
             >
               <IconHome />
-              {sidebarExpanded && <span>My listings</span>}
+              <span className="renta-nav-label">My listings</span>
             </button>
           </div>
 
@@ -833,9 +835,11 @@ function OwnerDashboard() {
             <button
               className={sidebarItemClass(activeView === "reservations")}
               onClick={() => goToView("reservations")}
+              title="Reservations"
+              aria-label="Reservations"
             >
               <IconCalendar />
-              {sidebarExpanded && <span>Reservations</span>}
+              <span className="renta-nav-label">Reservations</span>
             </button>
           </div>
 
@@ -846,30 +850,38 @@ function OwnerDashboard() {
             <button
               className={sidebarItemClass(activeView === "listings" && listingFilter === "verified")}
               onClick={() => goToListings("verified")}
+              title="Verified"
+              aria-label="Verified"
             >
               <IconCheckCircle />
-              {sidebarExpanded && <span>Verified</span>}
+              <span className="renta-nav-label">Verified</span>
             </button>
             <button
               className={sidebarItemClass(activeView === "listings" && listingFilter === "pending")}
               onClick={() => goToListings("pending")}
+              title="Pending review"
+              aria-label="Pending review"
             >
               <IconClock />
-              {sidebarExpanded && <span>Pending review</span>}
+              <span className="renta-nav-label">Pending review</span>
             </button>
             <button
               className={sidebarItemClass(activeView === "listings" && listingFilter === "available")}
               onClick={() => goToListings("available")}
+              title="Available"
+              aria-label="Available"
             >
               <IconDoor />
-              {sidebarExpanded && <span>Available</span>}
+              <span className="renta-nav-label">Available</span>
             </button>
             <button
               className={sidebarItemClass(activeView === "listings" && listingFilter === "occupied")}
               onClick={() => goToListings("occupied")}
+              title="Occupied"
+              aria-label="Occupied"
             >
               <IconLock />
-              {sidebarExpanded && <span>Occupied</span>}
+              <span className="renta-nav-label">Occupied</span>
             </button>
           </div>
 
@@ -880,23 +892,27 @@ function OwnerDashboard() {
             <button
               className={sidebarItemClass(activeView === "notifications")}
               onClick={() => goToView("notifications")}
+              title="Notifications"
+              aria-label="Notifications"
             >
               <IconBell />
-              {sidebarExpanded && <span>Notifications{notifications.unread > 0 ? ` (${notifications.unread})` : ""}</span>}
+              <span className="renta-nav-label">Notifications{notifications.unread > 0 ? ` (${notifications.unread})` : ""}</span>
             </button>
             <button
               className={sidebarItemClass(activeView === "account")}
               onClick={() => goToView("account")}
+              title={user.firstName ?? "Account"}
+              aria-label={user.firstName ?? "Account"}
             >
               <IconUser />
-              {sidebarExpanded && <span>{user.firstName ?? "Account"}</span>}
+              <span className="renta-nav-label">{user.firstName ?? "Account"}</span>
             </button>
           </div>
 
           <div className="odash-sidebar-section odash-sidebar-bottom">
-            <button className="odash-sidebar-item" onClick={handleLogout}>
+            <button className="odash-sidebar-item" onClick={handleLogout} title="Log out" aria-label="Log out">
               <IconPower />
-              {sidebarExpanded && <span>Log out</span>}
+              <span className="renta-nav-label">Log out</span>
             </button>
           </div>
         </aside>

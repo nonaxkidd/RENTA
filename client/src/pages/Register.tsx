@@ -3,7 +3,7 @@ import type { SyntheticEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import api from "../services/api";
-import { isGmail, isPhMobile } from "../utils/contact";
+import { isPhMobile, isValidEmail } from "../utils/contact";
 import { homeForRole } from "../utils/roles";
 import "./Login.css";
 import "./Register.css";
@@ -40,8 +40,8 @@ function Register() {
       return;
     }
 
-    if (!isGmail(email)) {
-      setMessage("Use a Gmail address, like name@gmail.com.");
+    if (!isValidEmail(email)) {
+      setMessage("Enter a valid email address.");
       return;
     }
 
@@ -64,7 +64,7 @@ function Register() {
 
       if (response.data?.needsOtp) {
         setNeedsOtp(true);
-        setMessage(response.data.message || "Check your Gmail for a 6-digit code.");
+        setMessage(response.data.message || "Check your email for a 6-digit code.");
       }
     } catch (error: any) {
       setMessage(
@@ -154,7 +154,7 @@ function Register() {
           {needsOtp ? (
             <form className="login-form register-form" onSubmit={handleVerifyOtp}>
               <div className="form-group">
-                <label htmlFor="otp">Gmail verification code</label>
+                <label htmlFor="otp">Verification code</label>
                 <input
                   id="otp"
                   inputMode="numeric"
@@ -165,9 +165,9 @@ function Register() {
                   required
                 />
               </div>
-              {message && <div className="login-message">{message}</div>}
+              {message && <div className="login-message" role="status" aria-live="polite">{message}</div>}
               <button type="submit" className="login-button" disabled={loading}>
-                <span>{loading ? "Checking..." : "Verify Gmail"}</span>
+                <span>{loading ? "Checking..." : "Verify email"}</span>
                 <span className="button-arrow">→</span>
               </button>
               <button type="button" className="login-button" onClick={handleResend}>
@@ -207,7 +207,7 @@ function Register() {
               <input
                 id="email"
                 type="email"
-                placeholder="name@gmail.com"
+                placeholder="name@email.com"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 required
@@ -276,7 +276,7 @@ function Register() {
               </div>
             </div>
 
-            {message && <div className="login-message">{message}</div>}
+            {message && <div className="login-message" role="status" aria-live="polite">{message}</div>}
 
             <button type="submit" className="login-button" disabled={loading}>
               <span>{loading ? "Creating Account..." : "Register"}</span>

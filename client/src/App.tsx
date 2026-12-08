@@ -5,6 +5,7 @@ import {
 } from "react-router-dom";
 
 import Landing from "./pages/Landing";
+import Browse from "./pages/Browse";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import ListingDetail from "./pages/ListingDetail";
@@ -23,6 +24,11 @@ function App() {
         <Route
           path="/"
           element={<Landing />}
+        />
+
+        <Route
+          path="/browse"
+          element={<Browse />}
         />
 
         <Route

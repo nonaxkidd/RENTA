@@ -6,7 +6,7 @@ import api from "../services/api";
 import { homeForRole } from "../utils/roles";
 import "./Login.css";
 
-type Mode = "login" | "verify" | "forgot" | "reset";
+type Mode = "login" | "verify" | "forgot" | "code" | "password";
 
 function Login() {
   const navigate = useNavigate();
@@ -16,6 +16,7 @@ function Login() {
   const [email, setEmail] = useState("");
   const [otpCode, setOtpCode] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  const [resetToken, setResetToken] = useState("");
   const [mode, setMode] = useState<Mode>("login");
   const [message, setMessage] = useState("");
   const [resendIn, setResendIn] = useState(0);
@@ -101,26 +102,43 @@ function Login() {
       setMessage("");
       const response = await api.post("/auth/forgot-password", { email: readTypedEmail() });
       setMessage(response.data.message);
-      setMode("reset");
+      setResetToken("");
+      setMode("code");
       setResendIn(60);
     } catch (error: any) {
       setMessage(error.response?.data?.message || "Couldn't start password reset.");
     }
   }
 
-  async function handleReset(event: FormEvent) {
+  async function handleVerifyReset(event: FormEvent) {
     event.preventDefault();
     try {
       setMessage("");
-      const response = await api.post("/auth/reset-password", {
-        email: readTypedEmail(),
-        code: otpCode.trim(),
-        password: newPassword,
-      });
+      const response = await api.post("/auth/verify-reset-code", { email: readTypedEmail(), code: otpCode.trim() });
+      setResetToken(response.data.resetToken || "");
+      setMode("password");
+      setMessage(response.data.message || "Code verified. Choose a new password.");
+    } catch (error: any) {
+      setResetToken("");
+      setMessage(error.response?.data?.message || "That code could not be verified.");
+    }
+  }
+
+  async function handleReset(event: FormEvent) {
+    event.preventDefault();
+    if (!resetToken) {
+      setMessage("Verify the reset code before choosing a new password.");
+      setMode("code");
+      return;
+    }
+    try {
+      setMessage("");
+      const response = await api.post("/auth/reset-password", { resetToken, password: newPassword });
       setMessage(response.data.message);
       setMode("login");
       setOtpCode("");
       setNewPassword("");
+      setResetToken("");
     } catch (error: any) {
       setMessage(error.response?.data?.message || "Couldn't reset the password.");
     }
@@ -137,7 +155,7 @@ function Login() {
     }
   }
 
-  const submit = mode === "verify" ? handleVerifyOtp : mode === "forgot" ? handleForgot : mode === "reset" ? handleReset : handleSubmit;
+  const submit = mode === "verify" ? handleVerifyOtp : mode === "forgot" ? handleForgot : mode === "code" ? handleVerifyReset : mode === "password" ? handleReset : handleSubmit;
 
   return (
     <div className="login-page">
@@ -173,13 +191,15 @@ function Login() {
           </div>
           <div className="login-heading">
             <p className="login-eyebrow">WELCOME BACK</p>
-            <h2>{mode === "forgot" || mode === "reset" ? "Reset password" : "Sign in"}</h2>
+            <h2>{mode === "forgot" || mode === "code" || mode === "password" ? "Reset password" : "Sign in"}</h2>
             <p>
               {mode === "forgot"
                 ? "We'll send a code if this email is registered."
-                : mode === "reset"
-                  ? "Enter the code and choose a new password."
-                  : "Access your RENTA account."}
+                : mode === "code"
+                  ? "Enter the 6-digit code from your email."
+                  : mode === "password"
+                    ? "Choose a new password."
+                    : "Access your RENTA account."}
             </p>
           </div>
 
@@ -226,7 +246,7 @@ function Login() {
 
             {mode === "verify" && (
               <div className="form-group">
-                <label htmlFor="otp">Gmail verification code</label>
+                <label htmlFor="otp">Verification code</label>
                 <input id="otp" inputMode="numeric" autoComplete="one-time-code" placeholder="6-digit code" value={otpCode} onChange={(event) => setOtpCode(event.target.value)} required />
                 <button type="button" className="forgot-button" onClick={handleResendLoginCode} disabled={resendIn > 0}>
                   {resendIn > 0 ? `Resend code in ${resendIn}s` : "Resend code"}
@@ -234,31 +254,32 @@ function Login() {
               </div>
             )}
 
-            {mode === "reset" && (
-              <>
-                <div className="form-group">
-                  <label htmlFor="otp">Reset code</label>
-                  <input id="otp" inputMode="numeric" autoComplete="one-time-code" placeholder="6-digit code" value={otpCode} onChange={(event) => setOtpCode(event.target.value)} required />
-                  <button type="button" className="forgot-button" onClick={handleResendReset} disabled={resendIn > 0}>
-                    {resendIn > 0 ? `Resend code in ${resendIn}s` : "Resend code"}
-                  </button>
-                </div>
-                <div className="form-group">
-                  <label htmlFor="new-password">New password</label>
-                  <input id="new-password" type="password" minLength={8} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} required />
-                </div>
-              </>
+            {mode === "code" && (
+              <div className="form-group">
+                <label htmlFor="otp">Reset code</label>
+                <input id="otp" inputMode="numeric" autoComplete="one-time-code" placeholder="6-digit code" value={otpCode} onChange={(event) => setOtpCode(event.target.value)} required />
+                <button type="button" className="forgot-button" onClick={handleResendReset} disabled={resendIn > 0}>
+                  {resendIn > 0 ? `Resend code in ${resendIn}s` : "Resend code"}
+                </button>
+              </div>
             )}
 
-            {message && <div className="login-message">{message}</div>}
+            {mode === "password" && resetToken && (
+              <div className="form-group">
+                <label htmlFor="new-password">New password</label>
+                <input id="new-password" type="password" minLength={8} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} required />
+              </div>
+            )}
+
+            {message && <div className="login-message" role="status" aria-live="polite">{message}</div>}
 
             <button type="submit" className="login-button">
-              <span>{mode === "forgot" ? "Send code" : mode === "reset" ? "Save password" : mode === "verify" ? "Verify" : "Sign in"}</span>
+              <span>{mode === "forgot" ? "Send code" : mode === "code" ? "Check code" : mode === "password" ? "Save password" : mode === "verify" ? "Verify" : "Sign in"}</span>
               <span className="button-arrow">→</span>
             </button>
           </form>
 
-          {(mode === "forgot" || mode === "reset" || mode === "verify") && (
+          {(mode === "forgot" || mode === "code" || mode === "password" || mode === "verify") && (
             <button type="button" className="forgot-button" onClick={() => { setMode("login"); setMessage(""); }}>
               Back to sign in
             </button>

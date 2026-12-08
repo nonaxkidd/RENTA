@@ -22,6 +22,7 @@ api.interceptors.request.use((config) => {
     "/auth/register",
     "/auth/verify-otp",
     "/auth/forgot-password",
+    "/auth/verify-reset-code",
     "/auth/reset-password",
     "/auth/resend-otp",
   ].some((path) => url.includes(path));
@@ -49,6 +50,7 @@ api.interceptors.response.use(
       "/auth/register",
       "/auth/verify-otp",
       "/auth/forgot-password",
+      "/auth/verify-reset-code",
       "/auth/reset-password",
       "/auth/resend-otp",
     ].some((path) => url.includes(path));

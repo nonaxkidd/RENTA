@@ -1,0 +1,156 @@
+.browse-page { padding: var(--renta-space-lg) var(--renta-space-md) var(--renta-space-xl); }
+.browse-search { margin-top: var(--renta-space-md); }
+.browse-filters { display: flex; gap: var(--renta-space-sm); margin: 12px 0 20px; flex-wrap: wrap; }
+.browse-filters input, .browse-filters select { min-height: 40px; }
+.browse-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--renta-space-md); }
+.browse-thumb { height: 160px; position: relative; }
+
+.renta-btn {
+  min-height: 40px;
+  min-width: 40px;
+  padding: 8px 16px;
+  border-radius: var(--renta-radius);
+  border: 1px solid transparent;
+  font: inherit;
+  font-size: var(--renta-text-sm);
+  cursor: pointer;
+  box-shadow: none;
+}
+
+.renta-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.renta-btn.primary { background: var(--renta-primary); color: var(--renta-primary-ink); }
+.renta-btn.secondary { background: var(--renta-paper); color: var(--renta-ink); border-color: var(--renta-line); }
+.renta-btn.danger { background: var(--renta-danger); color: #fff; }
+.renta-btn.ghost { background: transparent; color: var(--renta-ink); }
+
+.renta-field { display: flex; flex-direction: column; gap: var(--renta-space-xs); margin-bottom: var(--renta-space-md); }
+.renta-field span { font-size: var(--renta-text-sm); color: var(--renta-ink); }
+.renta-field input, .renta-field textarea, .renta-field select {
+  min-height: 40px;
+  border: 1px solid var(--renta-line);
+  border-radius: var(--renta-radius);
+  padding: 8px 12px;
+  font: inherit;
+  background: #fff;
+}
+.renta-field .hint { color: var(--renta-muted); }
+.renta-field .error { color: var(--renta-danger); }
+
+.renta-card {
+  background: #fff;
+  border-radius: var(--renta-radius);
+  box-shadow: var(--renta-shadow);
+  padding: var(--renta-space-md);
+}
+
+.renta-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--renta-muted-bg);
+  color: var(--renta-muted);
+}
+.renta-badge.good { background: var(--renta-success-bg); color: var(--renta-success); }
+.renta-badge.warn { background: var(--renta-warning-bg); color: var(--renta-warning); }
+.renta-badge.bad { background: var(--renta-danger-bg); color: var(--renta-danger); }
+
+.renta-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(6, 31, 41, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--renta-space-md);
+  z-index: 5000;
+}
+.renta-modal {
+  width: min(480px, 100%);
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  background: #fff;
+  color: var(--renta-ink);
+  border-radius: var(--renta-radius);
+  box-shadow: var(--renta-shadow);
+  padding: var(--renta-space-lg);
+}
+
+.renta-state { padding: var(--renta-space-lg) 0; color: var(--renta-ink); }
+.renta-state p { margin: 0 0 8px; }
+.renta-skeleton {
+  height: 88px;
+  border-radius: var(--renta-radius);
+  background: linear-gradient(90deg, #e7eeeb, #f5f4ed, #e7eeeb);
+  margin-bottom: 12px;
+}
+
+@media (min-width: 900px) {
+  .yt-sidebar,
+  .odash-sidebar,
+  .adash-sidebar { width: 220px; }
+  .renta-nav-label { display: inline; }
+}
+
+@media (max-width: 899px) and (min-width: 701px) {
+  .yt-sidebar:not(.expanded) .yt-sidebar-item:hover .renta-nav-label,
+  .yt-sidebar:not(.expanded) .yt-sidebar-item:focus-visible .renta-nav-label,
+  .odash-sidebar:not(.expanded) .odash-sidebar-item:hover .renta-nav-label,
+  .odash-sidebar:not(.expanded) .odash-sidebar-item:focus-visible .renta-nav-label {
+    position: absolute;
+    left: calc(100% + 8px);
+    top: 4px;
+    width: auto;
+    height: auto;
+    clip: auto;
+    overflow: visible;
+    background: var(--renta-ink);
+    color: var(--renta-paper);
+    padding: 6px 8px;
+    border-radius: 6px;
+    z-index: 20;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 899px) {
+  .yt-sidebar:not(.expanded) .renta-nav-label,
+  .odash-sidebar:not(.expanded) .renta-nav-label { 
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+}
+
+@media (max-width: 700px) {
+  .yt-sidebar .renta-nav-label,
+  .odash-sidebar .renta-nav-label {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip: auto;
+  }
+  .yt-body, .odash-body, .adash-body { flex-direction: column; }
+  .yt-sidebar, .odash-sidebar, .adash-sidebar {
+    width: 100%;
+    height: auto;
+    max-height: none;
+    position: sticky;
+    top: 56px;
+    flex-direction: row;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+  .yt-sidebar-item, .odash-sidebar-item, .adash-sidebar-item { min-width: 40px; min-height: 40px; }
+  .leaflet-container { max-width: 100%; }
+}

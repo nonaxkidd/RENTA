@@ -40,6 +40,45 @@
 
 body {
   margin: 0;
+  overflow-x: hidden;
+}
+
+:root {
+  --renta-ink: #061f29;
+  --renta-paper: #f5f4ed;
+  --renta-line: #d7e0dc;
+  --renta-space: 16px;
+  --renta-space-xs: 4px;
+  --renta-space-sm: 8px;
+  --renta-space-md: 16px;
+  --renta-space-lg: 24px;
+  --renta-space-xl: 40px;
+  --renta-text-sm: 13px;
+  --renta-text: 16px;
+  --renta-text-lg: 20px;
+  --renta-text-xl: 32px;
+  --renta-radius: 12px;
+  --renta-shadow: 0 8px 24px rgba(6, 31, 41, 0.08);
+  --renta-font: system-ui, "Segoe UI", Roboto, sans-serif;
+  --renta-primary: #0b6e62;
+  --renta-primary-ink: #ffffff;
+  --renta-success: #146c43;
+  --renta-success-bg: #e5f6ee;
+  --renta-warning: #8a5a00;
+  --renta-warning-bg: #fff4d6;
+  --renta-danger: #9b2335;
+  --renta-danger-bg: #fde8eb;
+  --renta-muted: #4d615c;
+  --renta-muted-bg: #e7eeeb;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #0b6e62;
+  outline-offset: 2px;
 }
 
 h1,
