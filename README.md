@@ -49,18 +49,30 @@ Use Node.js 20 or newer.
 
 1. From `client`: `npm install`
 2. From `server`: `npm install`
-3. Copy `server/.env.example` to `server/.env`. The example already points at the local database on port `27018`, prints OTP codes in the API console, and uses the mock payment page.
+3. Copy `server/.env.example` to `server/.env` only if `server/.env` is not already there. The example uses MongoDB on port `27017`, prints OTP codes in the API console, and uses the sandbox payment page. If you use the in-memory database, change `MONGODB_URI` to `mongodb://127.0.0.1:27018/renta`.
 4. Phone-tour stitching needs Python with OpenCV. From `server`: `python -m pip install -r requirements.txt`
 
 Do not commit `server/.env`. It stays on your machine.
 
+## Local MongoDB
+
+The API does not use MongoDB Atlas. It connects with `MONGODB_URI`. If that variable is missing, it uses `mongodb://127.0.0.1:27017/renta`. A failed connection is logged and retried. The process stays up, and `GET /api/v1/health` reports `disconnected` until MongoDB is reachable.
+
+Install MongoDB Community and start it, or run Docker:
+
+```
+docker run --name renta-mongo -p 27017:27017 -d mongo:7
+```
+
+The in-memory database is only for a demo on a machine with no MongoDB install. From `server`, run `npx tsx src/scripts/localMongo.ts` and point `MONGODB_URI` at `mongodb://127.0.0.1:27018/renta`. Closing that process deletes the data.
+
 ## Start everything
 
-Use three terminals. Keep the first one open. Closing it drops the local database.
+Use three terminals. Keep the first one open when you are using the in-memory database. A normal MongoDB install or the Docker command above does not need that terminal.
 
-1. Local Mongo, from `server`:
+1. Database. Either start the installed MongoDB / Docker container on port 27017, or from `server` run:
    `npx tsx src/scripts/localMongo.ts`
-   Wait until it prints `LOCAL_MONGO_READY`. The URI is `mongodb://127.0.0.1:27018/renta`.
+   Wait until it prints `LOCAL_MONGO_READY`. That URI is `mongodb://127.0.0.1:27018/renta`.
 2. Seed, from `server`:
    `npm run seed:demo`
    This creates the demo accounts if they are missing, about 12 approved listings with local placeholder photos, one pending owner with documents, one disapproved listing, one reservation in each status, and a few notifications. Running it again does not duplicate those rows.
