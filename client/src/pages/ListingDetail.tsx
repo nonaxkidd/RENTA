@@ -499,10 +499,13 @@ function ListingDetail() {
 
       {virtualOpen && hasVirtualTour(virtualTour) && (
         <div className="tour-modal-overlay" onClick={() => setVirtualOpen(false)}>
-          <div className="tour-modal" role="dialog" aria-label="Virtual tour" onClick={(event) => event.stopPropagation()}>
-            <button type="button" className="tour-modal-close" onClick={() => setVirtualOpen(false)} aria-label="Close tour">
-              ×
-            </button>
+          <div className="tour-modal" role="dialog" aria-modal="true" aria-label="Virtual tour" onClick={(event) => event.stopPropagation()}>
+            <div className="tour-modal-bar">
+              <span>Virtual tour</span>
+              <button type="button" className="tour-modal-close" autoFocus onClick={() => setVirtualOpen(false)}>
+                Close
+              </button>
+            </div>
             <Suspense fallback={<p className="tour-modal-note">Opening the virtual tour...</p>}>
               <VirtualTourViewer scenes={virtualTour?.scenes ?? []} hotspots={virtualTour?.hotspots ?? []} />
             </Suspense>
@@ -512,14 +515,17 @@ function ListingDetail() {
 
       {roomTourOpen && hasRoomTour(listing.panoramas) && (
         <div className="tour-modal-overlay" onClick={() => setRoomTourOpen(false)}>
-          <div className="tour-modal" role="dialog" aria-label="Inside the room" onClick={(event) => event.stopPropagation()}>
-            <button type="button" className="tour-modal-close" onClick={() => setRoomTourOpen(false)} aria-label="Close tour">
-              ×
-            </button>
+          <div className="tour-modal" role="dialog" aria-modal="true" aria-label="Inside the room" onClick={(event) => event.stopPropagation()}>
+            <div className="tour-modal-bar">
+              <span>Inside the room</span>
+              <button type="button" className="tour-modal-close" autoFocus onClick={() => setRoomTourOpen(false)}>
+                Close
+              </button>
+            </div>
             <Suspense fallback={<p className="tour-modal-note">Opening the room...</p>}>
               <RoomTour rooms={listing.panoramas ?? []} />
             </Suspense>
-            <p className="tour-modal-note">You are inside this room. Drag to look around.</p>
+            <p className="tour-modal-note">Drag to look around. Press Escape or Close to leave.</p>
           </div>
         </div>
       )}

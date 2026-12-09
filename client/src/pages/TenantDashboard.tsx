@@ -813,8 +813,14 @@ function TenantDashboard() {
                       {TYPE_OPTIONS.map((option) => <option key={option} value={option}>{option}</option>)}
                     </select>
 
-                    <input type="number" min={0} placeholder="Min" value={minPrice} onChange={(event) => { setMinPrice(event.target.value); setHasSearched(true); }} aria-label="Minimum price" />
-                    <input type="number" min={0} placeholder="Max" value={maxPrice} onChange={(event) => { setMaxPrice(event.target.value); setHasSearched(true); }} aria-label="Maximum price" />
+                    <label className="filter-price">
+                      <span aria-hidden="true">₱</span>
+                      <input type="number" min={0} placeholder="Min" value={minPrice} onChange={(event) => { setMinPrice(event.target.value); setHasSearched(true); }} aria-label="Minimum price" />
+                    </label>
+                    <label className="filter-price">
+                      <span aria-hidden="true">₱</span>
+                      <input type="number" min={0} placeholder="Max" value={maxPrice} onChange={(event) => { setMaxPrice(event.target.value); setHasSearched(true); }} aria-label="Maximum price" />
+                    </label>
                     {priceError && <p className="empty-text">{priceError}</p>}
 
                     <select value={capacityFilter} onChange={(e) => { setCapacityFilter(e.target.value); setHasSearched(true); }}>

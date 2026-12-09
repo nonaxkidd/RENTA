@@ -63,6 +63,26 @@ async function markReservationPaid(reservationId: string, paymentId: string) {
   return { ok: true as const };
 }
 
+function checkoutClientOrigin(req: Request) {
+  const configured = (process.env.CLIENT_ORIGIN || "http://localhost:5173")
+    .split(",")
+    .map((value) => value.trim().replace(/\/+$/, ""))
+    .filter(Boolean);
+  const requestOrigin = req.get("origin")?.trim().replace(/\/+$/, "") || "";
+  if (requestOrigin && configured.includes(requestOrigin)) return requestOrigin;
+  if (requestOrigin && process.env.NODE_ENV !== "production") {
+    try {
+      const url = new URL(requestOrigin);
+      if ((url.protocol === "http:" || url.protocol === "https:") && (url.hostname === "localhost" || url.hostname === "127.0.0.1")) {
+        return requestOrigin;
+      }
+    } catch {
+      // Ignore a malformed Origin and use the configured site.
+    }
+  }
+  return configured[0] || "http://localhost:5173";
+}
+
 export async function createCheckout(req: Request, res: Response) {
   try {
     const tenantId = req.auth?.userId;
@@ -97,7 +117,7 @@ export async function createCheckout(req: Request, res: Response) {
       ? reservation.downPaymentAmount
       : listing.price;
     const amountCentavos = Math.round(amountPesos * 100);
-    const clientOrigin = process.env.CLIENT_ORIGIN || "http://localhost:5173";
+    const clientOrigin = checkoutClientOrigin(req);
 
     await Payment.updateMany(
       { reservationId: reservation._id, status: "pending" },

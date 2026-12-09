@@ -217,7 +217,8 @@
   margin-bottom: 30px;
 }
 
-.filter-row select {
+.filter-row select,
+.filter-price {
   border: 1px solid #e2ded0;
   background: #ffffff;
   border-radius: 999px;
@@ -225,7 +226,36 @@
   font-size: 13px;
   font-family: inherit;
   color: var(--renta-dark-text);
+  min-height: 40px;
+}
+
+.filter-row select {
   cursor: pointer;
+}
+
+.filter-price {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 14px;
+}
+
+.filter-price input {
+  border: none;
+  background: transparent;
+  width: 4.5rem;
+  min-height: 38px;
+  font: inherit;
+  color: inherit;
+}
+
+.filter-price input:focus {
+  outline: none;
+}
+
+.filter-price:focus-within {
+  outline: 2px solid #0b6e62;
+  outline-offset: 2px;
 }
 
 .filter-pill {

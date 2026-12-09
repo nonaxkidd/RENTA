@@ -420,19 +420,38 @@
   border-radius: 16px;
   padding: 16px;
   max-width: 900px;
-  width: 100%;
+  width: min(900px, 100%);
+  max-height: calc(100vh - 32px);
+  overflow: auto;
   position: relative;
 }
 
-.tour-modal-close {
-  position: absolute;
-  top: -40px;
-  right: 0;
-  background: transparent;
-  border: none;
+.tour-modal-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
   color: #f5f4ed;
-  font-size: 28px;
+  font-weight: 700;
+}
+
+.tour-modal-close {
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 999px;
+  background: #f5f4ed;
+  color: #061f29;
+  font: inherit;
+  font-weight: 700;
   cursor: pointer;
+}
+
+.tour-modal-close:focus-visible {
+  outline: 2px solid #d7f542;
+  outline-offset: 2px;
 }
 
 .panorama-viewer,
@@ -488,7 +507,7 @@
 .room-tour-stage,
 .virtual-tour-stage {
   width: 100%;
-  height: 480px;
+  height: min(420px, 56vh);
   position: relative;
   background: #061f29;
   border-radius: 10px;

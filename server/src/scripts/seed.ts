@@ -8,8 +8,7 @@ import { OwnerReview } from "../models/OwnerReview";
 import { Payment } from "../models/Payment";
 import { Reservation } from "../models/Reservation";
 import { User } from "../models/User";
-import { encodeEquirectJpeg } from "../utils/equirectJpeg";
-import { saveEncryptedDoc, saveListingPhoto } from "../utils/files";
+import { saveEncryptedDoc } from "../utils/files";
 
 dotenv.config();
 
@@ -116,11 +115,10 @@ async function main() {
     await pending.save();
   }
 
-  const width = 512;
-  const height = 256;
-  const paint = (x: number, y: number) => (y / height > 0.72 ? [140, 110, 80] : [210, 196, 176]);
-  const roomFile = await saveListingPhoto(encodeEquirectJpeg(width, height, paint), "image/jpeg");
-  const roomUrl = `/api/v1/media/listings/${roomFile}`;
+  const demoRooms = [
+    { label: "Hall", url: "https://upload.wikimedia.org/wikipedia/commons/thumb/6/67/Castle_Church_of_Lutherstadt_Wittenberg_%28interior%2C_full_spherical_panoramic_image%2C_equirectangular_projection%29.jpg/1920px-Castle_Church_of_Lutherstadt_Wittenberg_%28interior%2C_full_spherical_panoramic_image%2C_equirectangular_projection%29.jpg" },
+    { label: "Reading room", url: "https://pannellum.org/images/alma.jpg" },
+  ];
 
   const listings = [];
   for (let index = 0; index < rows.length; index += 1) {
@@ -147,8 +145,11 @@ async function main() {
         imageUrl: photos[index % photos.length],
         reviewNote: note,
         reviewedAt: verified || note ? new Date() : undefined,
-        panoramas: index < 3 ? [{ label: "Living room", url: roomUrl }] : undefined,
+        panoramas: index < 3 ? demoRooms : undefined,
       });
+    } else if (index < 3) {
+      listing.panoramas = demoRooms;
+      await listing.save();
     }
     listings.push(listing);
   }
