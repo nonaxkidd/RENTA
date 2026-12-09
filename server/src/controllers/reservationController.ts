@@ -90,11 +90,13 @@ export async function createReservation(req: Request, res: Response) {
     }
 
     if (
-      moveOut &&
-      (Number.isNaN(moveOut.getTime()) || moveOut <= moveIn)
+      !requestedMoveOut ||
+      !moveOut ||
+      Number.isNaN(moveOut.getTime()) ||
+      moveOut <= moveIn
     ) {
       return res.status(400).json({
-        message: "Move-out date must be after move-in date.",
+        message: "Choose a move-out date after the move-in date.",
       });
     }
 

@@ -1,9 +1,11 @@
-import { useEffect } from "react";
-import { MapContainer, Marker, Rectangle, TileLayer, useMap, useMapEvents } from "react-leaflet";
+import { useEffect, useRef } from "react";
+import { Circle, MapContainer, Marker, Rectangle, TileLayer, useMap, useMapEvents } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import { useI18n } from "../i18n/I18nProvider";
 
 const CALAPAN_CENTER: [number, number] = [13.4117, 121.1803];
+const CITY_ZOOM = 13;
 
 /** OpenStreetMap bounding box for Calapan City: south-west, north-east. */
 const CALAPAN_LIMIT: L.LatLngBoundsExpression = [
@@ -17,6 +19,11 @@ export function isInsideCalapan(lat: number, lng: number) {
   return calapanBounds.contains([lat, lng]);
 }
 
+function round6(value: number) {
+  return Number(value.toFixed(6));
+}
+
+// Colors come from the theme tokens through these classes (see OwnerDashboard.css).
 const pinIcon = L.divIcon({
   className: "renta-pin",
   html: '<span class="renta-pin-dot"></span>',
@@ -33,8 +40,8 @@ function MapClick({
 }) {
   useMapEvents({
     click(event) {
-      const lat = Number(event.latlng.lat.toFixed(6));
-      const lng = Number(event.latlng.lng.toFixed(6));
+      const lat = round6(event.latlng.lat);
+      const lng = round6(event.latlng.lng);
       if (!isInsideCalapan(lat, lng)) {
         onOutside();
         return;
@@ -67,38 +74,78 @@ export function LockToCalapan() {
   return null;
 }
 
-function MoveMap({ lat, lng }: { lat: number; lng: number }) {
+/** Moves the map to a point whenever the point or zoom changes. */
+export function MoveMap({ lat, lng, zoom = 15 }: { lat: number; lng: number; zoom?: number }) {
   const map = useMap();
   useEffect(() => {
-    map.setView([lat, lng], 15);
-  }, [lat, lng, map]);
+    map.setView([lat, lng], zoom);
+  }, [lat, lng, zoom, map]);
   return null;
 }
 
-function BarangayPinMap({
+/**
+ * Recenters only when the pin was moved from outside the map (barangay center,
+ * device location, editing another listing) — not after the owner clicked or
+ * dragged, so their zoom level is kept.
+ */
+function Recenter({
   lat,
   lng,
-  onPick,
-  onOutside,
+  zoom,
+  emitted,
 }: {
+  lat: number | null;
+  lng: number | null;
+  zoom: number;
+  emitted: { current: string | null };
+}) {
+  const map = useMap();
+  useEffect(() => {
+    if (lat == null || lng == null) {
+      emitted.current = null;
+      map.setView(CALAPAN_CENTER, CITY_ZOOM);
+      return;
+    }
+    if (emitted.current === `${lat},${lng}`) return;
+    map.setView([lat, lng], zoom);
+  }, [lat, lng, zoom, map, emitted]);
+  return null;
+}
+
+export interface BarangayPinMapProps {
   lat: number | null;
   lng: number | null;
   onPick: (lat: number, lng: number) => void;
   onOutside: () => void;
-}) {
-  const viewLat = lat ?? CALAPAN_CENTER[0];
-  const viewLng = lng ?? CALAPAN_CENTER[1];
+  /** Called after the pin is dragged to a new spot inside Calapan (defaults to onPick). */
+  onDragPick?: (lat: number, lng: number) => void;
+  /** Device-location accuracy in meters; draws a circle around the pin. */
+  accuracy?: number | null;
+  /** Zoom used when the map recenters on an outside change (17 precise, 15 approximate). */
+  zoom?: number;
+}
+
+function BarangayPinMap({ lat, lng, onPick, onOutside, onDragPick, accuracy, zoom = 15 }: BarangayPinMapProps) {
+  const { t } = useI18n();
+  const emitted = useRef<string | null>(null);
+  const pin: [number, number] | null = lat != null && lng != null && isInsideCalapan(lat, lng) ? [lat, lng] : null;
+
+  function emit(nextLat: number, nextLng: number, dragged: boolean) {
+    emitted.current = `${nextLat},${nextLng}`;
+    (dragged && onDragPick ? onDragPick : onPick)(nextLat, nextLng);
+  }
 
   return (
     <MapContainer
-      center={[viewLat, viewLng]}
-      zoom={lat == null ? 13 : 15}
+      center={pin ?? CALAPAN_CENTER}
+      zoom={pin ? zoom : CITY_ZOOM}
       minZoom={12}
       maxZoom={18}
       maxBounds={CALAPAN_LIMIT}
       maxBoundsViscosity={1}
       scrollWheelZoom
-      style={{ height: "280px", width: "100%", borderRadius: "16px" }}
+      className="renta-pin-map"
+      style={{ height: "100%", minHeight: 280, width: "100%", borderRadius: "var(--sw-radius)" }}
     >
       <TileLayer
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
@@ -106,13 +153,42 @@ function BarangayPinMap({
       />
       <Rectangle
         bounds={CALAPAN_LIMIT}
-        pathOptions={{ color: "#061f29", weight: 2, dashArray: "6 6", fill: false }}
+        interactive={false}
+        pathOptions={{ className: "renta-pin-bounds", weight: 2, dashArray: "6 6", fill: false }}
       />
       <LockToCalapan />
-      <MoveMap lat={viewLat} lng={viewLng} />
-      <MapClick onPick={onPick} onOutside={onOutside} />
-      {lat != null && lng != null && isInsideCalapan(lat, lng) && (
-        <Marker position={[lat, lng]} icon={pinIcon} />
+      <Recenter lat={pin ? pin[0] : null} lng={pin ? pin[1] : null} zoom={zoom} emitted={emitted} />
+      <MapClick onPick={(nextLat, nextLng) => emit(nextLat, nextLng, false)} onOutside={onOutside} />
+      {pin && accuracy != null && accuracy > 0 && (
+        <Circle
+          center={pin}
+          radius={accuracy}
+          interactive={false}
+          pathOptions={{ className: "renta-pin-accuracy", weight: 1 }}
+        />
+      )}
+      {pin && (
+        <Marker
+          position={pin}
+          icon={pinIcon}
+          draggable
+          title={t("owner.map.pinTitle")}
+          alt={t("owner.map.pinTitle")}
+          eventHandlers={{
+            dragend(event) {
+              const marker = event.target as L.Marker;
+              const point = marker.getLatLng();
+              const nextLat = round6(point.lat);
+              const nextLng = round6(point.lng);
+              if (!isInsideCalapan(nextLat, nextLng)) {
+                marker.setLatLng(pin);
+                onOutside();
+                return;
+              }
+              emit(nextLat, nextLng, true);
+            },
+          }}
+        />
       )}
     </MapContainer>
   );

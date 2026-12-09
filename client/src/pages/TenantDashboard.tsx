@@ -1,18 +1,19 @@
 import { useState, useMemo, useEffect, useRef } from "react";
 import type { FormEvent } from "react";
 import { useNavigate, Link } from "react-router-dom";
+import SettingsPage, { type SettingsSectionId } from "./settings/SettingsPage";
 import { MapContainer, TileLayer, Marker, Tooltip } from "react-leaflet";
 import { LockToCalapan } from "../components/BarangayPinMap";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import api from "../services/api";
-import ListingImage from "../components/ListingImage";
-import { StateBlock } from "../components/ui/StateBlock";
+import { apiErrorMessage } from "../lib/apiError";
 import { CompareBar, CompareToggle } from "../components/CompareWidgets";
-import { NotificationList, useNotificationFeed } from "../components/NotificationList";
+import { NotificationList } from "../components/NotificationList";
+import { useNotificationFeed } from "../components/useNotificationFeed";
 import type { CompareItem } from "../components/CompareWidgets";
 import "../components/CompareWidgets.css";
-import "./TenantDashboard.css";
+import "./tenantDashboard.css";
 
 interface RentaUser {
   firstName?: string;
@@ -30,7 +31,6 @@ interface ApiListing {
   price: number;
   transparency: number;
   verified: boolean;
-  imageUrl?: string;
   capacity: number;
   lat: number;
   lng: number;
@@ -46,12 +46,18 @@ interface HistoryEntry {
 const CALAPAN_CENTER: [number, number] = [13.4117, 121.1803];
 
 const TYPE_OPTIONS = ["All types", "Private room", "Studio unit", "1BR unit", "2BR unit", "Bedspace"];
+const PRICE_OPTIONS = [
+  { label: "Any price", min: 0, max: Infinity },
+  { label: "Under ₱5,000", min: 0, max: 5000 },
+  { label: "₱5,000 - ₱8,000", min: 5000, max: 8000 },
+  { label: "Over ₱8,000", min: 8000, max: Infinity },
+];
 const CAPACITY_OPTIONS = ["Any capacity", "1 person", "2 people", "3+ people"];
 
 const COMPARE_KEY = "renta_compare";
 const COMPARE_LIMIT = 2;
 
-type ActiveView = "discover" | "saved" | "history" | "reservations" | "notifications" | "account";
+type ActiveView = "discover" | "saved" | "history" | "reservations" | "notifications" | "account" | "settings";
 
 /* ---------- LINE ICONS (hand-built, no external library) ---------- */
 
@@ -95,14 +101,15 @@ function IconBell() {
     </svg>
   );
 }
-function IconUser() {
+function IconSettings() {
   return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="12" cy="8" r="4" />
-      <path d="M4 20c0-4 4-6 8-6s8 2 8 6" />
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="3" />
+      <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.7 1.7-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5v.2h-2.4v-.2a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1L8 17l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H6v-2.4h.9a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9L8 8.6l1.7-1.7.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.5v-.2h2.4v.2a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1 1.7 1.7-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.5 1h.2v2.4h-.2a1.7 1.7 0 0 0-1.5 1z" />
     </svg>
   );
 }
+
 function IconPower() {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -177,6 +184,34 @@ function getAuthHeaders() {
   return { headers: { Authorization: `Bearer ${token}` } };
 }
 
+function printReservationReceipt(reservation: any, listing: any, amount: number, user: any) {
+  const escapeHtml = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  })[char] as string);
+  const popup = window.open("", "_blank", "width=760,height=900");
+  if (!popup) {
+    window.alert("Allow pop-ups for RENTA to print your receipt.");
+    return;
+  }
+  const tenantName = [user?.firstName, user?.lastName].filter(Boolean).join(" ") || "Tenant";
+  const moveIn = reservation.intendedMoveIn ? new Date(reservation.intendedMoveIn).toLocaleDateString() : "—";
+  const moveOut = reservation.requestedMoveOut ? new Date(reservation.requestedMoveOut).toLocaleDateString() : "—";
+  popup.document.open();
+  popup.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>RENTA Receipt</title>
+<style>*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#17211d;margin:0;padding:40px;background:#fff}.receipt{max-width:680px;margin:0 auto;border:1px solid #d8dfda;padding:36px}.brand{font-weight:800;font-size:24px;letter-spacing:.08em;color:#205b48}.kicker{font-size:11px;letter-spacing:.16em;font-weight:700;color:#557267;margin:28px 0 8px}h1{font-size:28px;margin:0 0 24px}.row{display:flex;justify-content:space-between;gap:20px;padding:13px 0;border-bottom:1px solid #e5e9e6}.label{color:#68756f}.value{text-align:right;font-weight:600}.total{font-size:20px;font-weight:800;margin-top:24px}.status{display:inline-block;padding:6px 10px;border:1px solid #a9c8b7;color:#205b48;font-weight:700}footer{margin-top:36px;padding-top:18px;border-top:1px solid #e5e9e6;color:#68756f;font-size:12px}@media print{body{padding:0}.receipt{border:0;max-width:none;padding:24px}}</style>
+</head><body><main class="receipt"><div class="brand">RENTA</div><p class="kicker">PAYMENT RECEIPT</p><h1>Reservation receipt</h1>
+<div class="row"><span class="label">Receipt reference</span><span class="value">${escapeHtml(reservation._id)}</span></div>
+<div class="row"><span class="label">Tenant</span><span class="value">${escapeHtml(tenantName)}</span></div>
+<div class="row"><span class="label">Property</span><span class="value">${escapeHtml(listing?.title || "Listing")}</span></div>
+<div class="row"><span class="label">Location</span><span class="value">${escapeHtml(listing?.barangay || "Calapan City")}</span></div>
+<div class="row"><span class="label">Move-in date</span><span class="value">${escapeHtml(moveIn)}</span></div>
+<div class="row"><span class="label">Move-out date</span><span class="value">${escapeHtml(moveOut)}</span></div>
+<div class="row"><span class="label">Payment status</span><span class="value"><span class="status">CONFIRMED</span></span></div>
+<div class="total">Down payment: ₱${escapeHtml(amount.toLocaleString("en-PH"))}</div>
+<footer>Generated by RENTA · Keep this receipt for your records.</footer></main><script>window.onload=()=>window.print();</script></body></html>`);
+  popup.document.close();
+}
+
 function formatRelativeTime(dateString: string) {
   const diffMs = Date.now() - new Date(dateString).getTime();
   const diffMins = Math.floor(diffMs / (1000 * 60));
@@ -221,13 +256,12 @@ function TenantDashboard() {
   const initial = user.firstName ? user.firstName.charAt(0).toUpperCase() : "T";
 
   const [sidebarExpanded, setSidebarExpanded] = useState(false);
-  const [activeView, setActiveView] = useState<ActiveView>("discover");
+  const [activeView, setActiveView] = useState<ActiveView>(() => { const requested = new URLSearchParams(window.location.search).get("view"); return requested === "settings" || requested === "notifications" ? requested : "discover"; });
+  const [settingsSection, setSettingsSection] = useState<SettingsSectionId>(() => (new URLSearchParams(window.location.search).get("section") as SettingsSectionId) || "account");
 
   const [query, setQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState(TYPE_OPTIONS[0]);
-  const [minPrice, setMinPrice] = useState("");
-  const [maxPrice, setMaxPrice] = useState("");
-  const [priceError, setPriceError] = useState("");
+  const [priceFilter, setPriceFilter] = useState(PRICE_OPTIONS[0].label);
   const [capacityFilter, setCapacityFilter] = useState(CAPACITY_OPTIONS[0]);
   const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
@@ -277,19 +311,10 @@ function TenantDashboard() {
     let cancelled = false;
     const handle = window.setTimeout(async () => {
       try {
-        const params = new URLSearchParams({ limit: "50", sort: "newest" });
+        const params = new URLSearchParams({ limit: "50" });
         const q = query.trim();
         if (q) params.set("q", q);
-        if (typeFilter !== "All types") params.set("type", typeFilter);
-        if (capacityFilter === "3+ people") params.set("capacity", "3");
-        if (minPrice !== "" && maxPrice !== "" && Number(minPrice) > Number(maxPrice)) {
-          if (!cancelled) setPriceError("Minimum price cannot be higher than maximum price.");
-          return;
-        }
-        if (!cancelled) setPriceError("");
-        if (minPrice !== "") params.set("minPrice", minPrice);
-        if (maxPrice !== "") params.set("maxPrice", maxPrice);
-        const response = await api.get(`/listings?${query ? params.toString() : params.toString()}`);
+        const response = await api.get(`/listings?${params.toString()}`);
         if (!cancelled) {
           setRealListings(response.data.listings);
           setRealListingsError("");
@@ -305,7 +330,7 @@ function TenantDashboard() {
       cancelled = true;
       window.clearTimeout(handle);
     };
-  }, [query, typeFilter, capacityFilter, minPrice, maxPrice]);
+  }, [query]);
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -391,9 +416,7 @@ function TenantDashboard() {
     setActiveView("discover");
     setQuery("");
     setTypeFilter(TYPE_OPTIONS[0]);
-    setMinPrice("");
-    setMaxPrice("");
-    setPriceError("");
+    setPriceFilter(PRICE_OPTIONS[0].label);
     setCapacityFilter(CAPACITY_OPTIONS[0]);
     setVerifiedOnly(false);
     setHasSearched(false);
@@ -430,9 +453,12 @@ function TenantDashboard() {
     navigate(`/compare?a=${compareItems[0].id}&b=${compareItems[1].id}`);
   }
 
+  const activePriceRange = PRICE_OPTIONS.find((p) => p.label === priceFilter) ?? PRICE_OPTIONS[0];
+
   const filteredListings = useMemo(() => {
     return realListings.filter((listing) => {
       const matchesType = typeFilter === "All types" || listing.type === typeFilter;
+      const matchesPrice = listing.price >= activePriceRange.min && listing.price <= activePriceRange.max;
       const matchesCapacity =
         capacityFilter === "Any capacity" ||
         (capacityFilter === "1 person" && listing.capacity === 1) ||
@@ -440,9 +466,9 @@ function TenantDashboard() {
         (capacityFilter === "3+ people" && listing.capacity >= 3);
       const matchesVerified = !verifiedOnly || listing.verified;
 
-      return matchesType && matchesCapacity && matchesVerified;
+      return matchesType && matchesPrice && matchesCapacity && matchesVerified;
     });
-  }, [realListings, typeFilter, capacityFilter, verifiedOnly]);
+  }, [realListings, typeFilter, activePriceRange, capacityFilter, verifiedOnly]);
 
   function handleSearchSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -452,9 +478,7 @@ function TenantDashboard() {
   function clearFilters() {
     setQuery("");
     setTypeFilter(TYPE_OPTIONS[0]);
-    setMinPrice("");
-    setMaxPrice("");
-    setPriceError("");
+    setPriceFilter(PRICE_OPTIONS[0].label);
     setCapacityFilter(CAPACITY_OPTIONS[0]);
     setVerifiedOnly(false);
     setHasSearched(false);
@@ -472,7 +496,6 @@ function TenantDashboard() {
           className="bracket-listing-card"
         >
           <div className="bracket-listing-thumb">
-            <ListingImage src={listing.imageUrl} alt={listing.title} />
             <span className="bracket-tour-badge">{listing.panoramas && listing.panoramas.length > 0 ? "Inside" : "Photos"}</span>
             {listing.verified && <span className="bracket-verified-tag">Verified</span>}
           </div>
@@ -541,7 +564,7 @@ function TenantDashboard() {
     }
 
     if (savedError) {
-      return <StateBlock error={savedError} onRetry={() => { setSavedLoaded(false); setSavedError(""); }} />;
+      return <p className="bracket-empty">{savedError}</p>;
     }
 
     if (savedListings.length === 0) {
@@ -577,7 +600,7 @@ function TenantDashboard() {
     }
 
     if (historyError) {
-      return <StateBlock error={historyError} onRetry={() => { setHistoryLoaded(false); setHistoryError(""); }} />;
+      return <p className="bracket-empty">{historyError}</p>;
     }
 
     // Skip entries whose listing no longer exists (e.g. after re-seeding)
@@ -613,8 +636,8 @@ function TenantDashboard() {
       localStorage.setItem("renta_user", JSON.stringify(next));
       setUser(next);
       setAccountMessage(response.data.message || "Profile updated.");
-    } catch (error: any) {
-      setAccountMessage(error.response?.data?.message || "Couldn't update your profile.");
+    } catch (error: unknown) {
+      setAccountMessage(apiErrorMessage(error, "Couldn't update your profile."));
     }
   }
 
@@ -625,8 +648,8 @@ function TenantDashboard() {
       const response = await api.patch("/auth/password", passwordForm, getAuthHeaders());
       setPasswordForm({ currentPassword: "", newPassword: "" });
       setAccountMessage(response.data.message || "Password updated.");
-    } catch (error: any) {
-      setAccountMessage(error.response?.data?.message || "Couldn't change your password.");
+    } catch (error: unknown) {
+      setAccountMessage(apiErrorMessage(error, "Couldn't change your password."));
     }
   }
 
@@ -690,9 +713,9 @@ function TenantDashboard() {
             <button
               className={activeView === "discover" ? "yt-sidebar-item active" : "yt-sidebar-item"}
               onClick={goToDiscover}
-             title="Discover" aria-label="Discover">
+            >
               <IconHome />
-              <span className="renta-nav-label">Discover</span>
+              {sidebarExpanded && <span>Discover</span>}
             </button>
           </div>
 
@@ -703,48 +726,32 @@ function TenantDashboard() {
             <button
               className={activeView === "saved" ? "yt-sidebar-item active" : "yt-sidebar-item"}
               onClick={() => goToView("saved")}
-              title="Saved"
-              aria-label="Saved"
             >
               <IconHeart />
-              <span className="renta-nav-label">Saved</span>
+              {sidebarExpanded && <span>Saved</span>}
             </button>
             <button
               className={activeView === "history" ? "yt-sidebar-item active" : "yt-sidebar-item"}
               onClick={() => goToView("history")}
-              title="History"
-              aria-label="History"
             >
               <IconClock />
-              <span className="renta-nav-label">History</span>
+              {sidebarExpanded && <span>History</span>}
             </button>
             <button
               className={activeView === "reservations" ? "yt-sidebar-item active" : "yt-sidebar-item"}
               onClick={() => goToView("reservations")}
-              title="Reservations"
-              aria-label="Reservations"
             >
               <IconClock />
-              <span className="renta-nav-label">Reservations</span>
+              {sidebarExpanded && <span>Reservations</span>}
             </button>
             <button
               className={activeView === "notifications" ? "yt-sidebar-item active" : "yt-sidebar-item"}
               onClick={() => goToView("notifications")}
-              title="Notifications"
-              aria-label="Notifications"
             >
               <IconBell />
-              <span className="renta-nav-label">Notifications{notifications.unread > 0 ? ` (${notifications.unread})` : ""}</span>
+              {sidebarExpanded && <span>Notifications{notifications.unread > 0 ? ` (${notifications.unread})` : ""}</span>}
             </button>
-            <button
-              className={activeView === "account" ? "yt-sidebar-item active" : "yt-sidebar-item"}
-              onClick={() => goToView("account")}
-              title={user.firstName ?? "Account"}
-              aria-label={user.firstName ?? "Account"}
-            >
-              <IconUser />
-              <span className="renta-nav-label">{user.firstName ?? "Account"}</span>
-            </button>
+            <button className={activeView === "settings" ? "yt-sidebar-item active" : "yt-sidebar-item"} onClick={() => goToView("settings")}><IconSettings />{sidebarExpanded && <span>Settings</span>}</button>
           </div>
 
           <div className="yt-sidebar-divider" />
@@ -754,18 +761,18 @@ function TenantDashboard() {
             {explorableTypes.map((type) => {
               const TypeIcon = TYPE_ICONS[type] ?? IconDoor;
               return (
-                <button key={type} className="yt-sidebar-item" onClick={() => exploreType(type)} title={type} aria-label={type}>
+                <button key={type} className="yt-sidebar-item" onClick={() => exploreType(type)}>
                   <TypeIcon />
-                  <span className="renta-nav-label">{type}</span>
+                  {sidebarExpanded && <span>{type}</span>}
                 </button>
               );
             })}
           </div>
 
           <div className="yt-sidebar-section yt-sidebar-bottom">
-            <button className="yt-sidebar-item" onClick={handleLogout} title="Log out" aria-label="Log out">
+            <button className="yt-sidebar-item" onClick={handleLogout}>
               <IconPower />
-              <span className="renta-nav-label">Log out</span>
+              {sidebarExpanded && <span>Log out</span>}
             </button>
           </div>
         </aside>
@@ -813,15 +820,9 @@ function TenantDashboard() {
                       {TYPE_OPTIONS.map((option) => <option key={option} value={option}>{option}</option>)}
                     </select>
 
-                    <label className="filter-price">
-                      <span aria-hidden="true">₱</span>
-                      <input type="number" min={0} placeholder="Min" value={minPrice} onChange={(event) => { setMinPrice(event.target.value); setHasSearched(true); }} aria-label="Minimum price" />
-                    </label>
-                    <label className="filter-price">
-                      <span aria-hidden="true">₱</span>
-                      <input type="number" min={0} placeholder="Max" value={maxPrice} onChange={(event) => { setMaxPrice(event.target.value); setHasSearched(true); }} aria-label="Maximum price" />
-                    </label>
-                    {priceError && <p className="empty-text">{priceError}</p>}
+                    <select value={priceFilter} onChange={(e) => { setPriceFilter(e.target.value); setHasSearched(true); }}>
+                      {PRICE_OPTIONS.map((option) => <option key={option.label} value={option.label}>{option.label}</option>)}
+                    </select>
 
                     <select value={capacityFilter} onChange={(e) => { setCapacityFilter(e.target.value); setHasSearched(true); }}>
                       {CAPACITY_OPTIONS.map((option) => <option key={option} value={option}>{option}</option>)}
@@ -866,7 +867,6 @@ function TenantDashboard() {
                       {filteredListings.map((listing) => (
                         <div className="result-card" key={listing._id}>
                           <div className="result-thumb">
-                            <ListingImage src={listing.imageUrl} alt={listing.title} />
                             {listing.verified && <span className="verified-badge">Verified</span>}
                           </div>
                           <div className="result-info">
@@ -1005,8 +1005,8 @@ function TenantDashboard() {
                               } else {
                                 window.location.assign(checkoutUrl);
                               }
-                            } catch (error: any) {
-                              setReservationMessage(error.response?.data?.message || "Couldn't start payment.");
+                            } catch (error: unknown) {
+                              setReservationMessage(apiErrorMessage(error, "Couldn't start payment."));
                             }
                           }}
                         >
@@ -1023,7 +1023,7 @@ function TenantDashboard() {
                         </button>
                       )}
                       {reservation.queueStatus === "confirmed" && (
-                        <button type="button" className="yt-reservation-button secondary" onClick={() => window.print()}>
+                        <button type="button" className="yt-reservation-button secondary" onClick={() => printReservationReceipt(reservation, listing, amount, user)}>
                           Print receipt
                         </button>
                       )}
@@ -1062,6 +1062,8 @@ function TenantDashboard() {
               {renderAccountView()}
             </>
           )}
+
+          {activeView === "settings" && <SettingsPage role="tenant" section={settingsSection} onSectionChange={setSettingsSection} onNavigate={goToView} />}
         </main>
       </div>
 

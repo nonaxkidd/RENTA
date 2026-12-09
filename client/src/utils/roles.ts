@@ -1,6 +1,2 @@
-export function homeForRole(role?: string) {
-  if (role === "owner") return "/owner";
-  if (role === "tenant") return "/tenant";
-  if (role === "admin" || role === "superadmin") return "/admin";
-  return "/";
-}
+// Kept for existing imports; the single implementation lives in lib/auth.
+export { homeForRole } from "../lib/authStorage";

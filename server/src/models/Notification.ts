@@ -1,15 +1,27 @@
 import mongoose, { Schema } from "mongoose";
 
-export type NotificationKind =
-  | "reservation_requested"
-  | "reservation_approved"
-  | "reservation_rejected"
-  | "payment_confirmed"
-  | "owner_verified"
-  | "listing_approved"
-  | "listing_disapproved"
-  | "listing_pending_review"
-  | "listing_removed";
+/** Every notification kind. services/preferences.ts maps each one to a preference category. */
+export const NOTIFICATION_KINDS = [
+  "reservation_requested",
+  "reservation_approved",
+  "reservation_rejected",
+  "reservation_cancelled",
+  "payment_confirmed",
+  "owner_verified",
+  "owner_rejected",
+  "owner_revision_requested",
+  "listing_approved",
+  "listing_disapproved",
+  "listing_pending_review",
+  "listing_removed",
+  "account_security",
+  "account_status",
+  "system_announcement",
+  "support_update",
+  "support_new",
+] as const;
+
+export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
 export interface INotification {
   userId: mongoose.Types.ObjectId;
@@ -26,17 +38,7 @@ const notificationSchema = new Schema<INotification>(
     kind: {
       type: String,
       required: true,
-      enum: [
-        "reservation_requested",
-        "reservation_approved",
-        "reservation_rejected",
-        "payment_confirmed",
-        "owner_verified",
-        "listing_approved",
-        "listing_disapproved",
-        "listing_pending_review",
-        "listing_removed",
-      ],
+      enum: NOTIFICATION_KINDS,
     },
     title: { type: String, required: true },
     body: { type: String, required: true },

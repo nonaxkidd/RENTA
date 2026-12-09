@@ -1,3 +1,6 @@
+import { useI18n } from "../i18n/I18nProvider";
+import { Icon } from "./shell/icons";
+
 export interface CompareItem {
   id: string;
   title: string;
@@ -10,32 +13,21 @@ interface CompareToggleProps {
 }
 
 export function CompareToggle({ selected, disabled, onToggle }: CompareToggleProps) {
+  const { t } = useI18n();
+
   return (
     <button
       type="button"
-      className={selected ? "cmp-toggle selected" : "cmp-toggle"}
+      className={selected ? "cmpw-toggle cmpw-toggle--selected" : "cmpw-toggle"}
       onClick={onToggle}
       disabled={disabled}
       aria-pressed={selected}
-      title={disabled ? "You can compare up to 2 listings. Remove one first." : undefined}
+      title={disabled ? t("tenant.compare.limit") : undefined}
     >
-      <span className="cmp-toggle-box">
-        {selected && (
-          <svg
-            width="12"
-            height="12"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="3.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <polyline points="5 12 10 17 19 7" />
-          </svg>
-        )}
+      <span className="cmpw-toggle__box" aria-hidden="true">
+        {selected && <Icon name="check" size={12} />}
       </span>
-      Compare
+      {t("tenant.compare.toggle")}
     </button>
   );
 }
@@ -48,35 +40,40 @@ interface CompareBarProps {
 }
 
 export function CompareBar({ items, onRemove, onClear, onCompare }: CompareBarProps) {
+  const { t } = useI18n();
   if (items.length === 0) return null;
 
   const ready = items.length === 2;
 
   return (
-    <div className="cmp-bar" role="region" aria-label="Compare listings">
-      <div className="cmp-bar-items">
+    <div className="cmpw-bar" role="region" aria-label={t("tenant.compare.region")} data-print-hide>
+      <div className="cmpw-bar__items">
         {items.map((item) => (
-          <span className="cmp-bar-chip" key={item.id}>
-            <span className="cmp-bar-chip-text">{item.title}</span>
+          <span className="cmpw-bar__chip" key={item.id}>
+            <span className="cmpw-bar__chip-text">{item.title}</span>
             <button
               type="button"
-              className="cmp-bar-remove"
+              className="cmpw-bar__remove"
               onClick={() => onRemove(item.id)}
-              aria-label={`Remove ${item.title} from comparison`}
+              aria-label={t("tenant.compare.remove", { title: item.title })}
             >
-              ×
+              <Icon name="close" size={14} />
             </button>
           </span>
         ))}
-        {!ready && <span className="cmp-bar-hint">Pick one more listing to compare</span>}
+        {!ready && (
+          <span className="cmpw-bar__hint" aria-live="polite">
+            {t("tenant.compare.pickOne")}
+          </span>
+        )}
       </div>
 
-      <div className="cmp-bar-actions">
-        <button type="button" className="cmp-bar-clear" onClick={onClear}>
-          Clear
+      <div className="cmpw-bar__actions">
+        <button type="button" className="sw-btn sw-btn--ghost sw-btn--sm" onClick={onClear}>
+          {t("tenant.compare.clear")}
         </button>
-        <button type="button" className="cmp-bar-go" onClick={onCompare} disabled={!ready}>
-          Compare now
+        <button type="button" className="sw-btn sw-btn--primary sw-btn--sm" onClick={onCompare} disabled={!ready}>
+          {t("tenant.compare.go")}
         </button>
       </div>
     </div>

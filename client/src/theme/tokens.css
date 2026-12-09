@@ -1,0 +1,156 @@
+/* RENTA design tokens — the single source of every --sw-* custom property.
+   Imported first in main.tsx (before index.css and swiss-theme.css).
+   Light values live on :root; dark values on html[data-theme="dark"].
+   data-theme, data-density, data-motion, data-focus, lang and --sw-zoom are
+   set on <html> by the inline script in index.html (before React mounts)
+   and kept in sync by preferences/PreferencesProvider.tsx. */
+
+:root {
+  color-scheme: light;
+
+  /* Surfaces */
+  --sw-paper: #f7f8f5;
+  --sw-surface: #ffffff;
+  --sw-surface-2: #fafbf9;
+  --sw-soft: #edf1ec;
+  --sw-input: #ffffff;
+
+  /* Lines */
+  --sw-line: #dce2dc;
+  --sw-line-strong: #c9d0cc;
+
+  /* Text */
+  --sw-ink: #17211d;
+  --sw-ink-2: #46534b;
+  --sw-muted: #69736d;
+  --sw-placeholder: #87938c;
+
+  /* Accent */
+  --sw-green: #245b43;
+  --sw-green-dark: #173d2d;
+  --sw-green-fill: #245b43;
+  --sw-green-fill-hover: #173d2d;
+  --sw-green-soft: #e6eee8;
+  --sw-on-accent: #ffffff;
+
+  /* Status */
+  --sw-warn: #8b5b1b;
+  --sw-warn-soft: #fff8e1;
+  --sw-warn-line: #ead8b8;
+  --sw-danger: #9d3d36;
+  --sw-danger-fill: #b3261e;
+  --sw-danger-soft: #fdecea;
+  --sw-danger-line: #e8c9c6;
+  --sw-info: #2f5f7a;
+  --sw-info-soft: #e8f1f6;
+
+  /* Brand panels */
+  --sw-inverse: #173d2d;
+  --sw-inverse-ink: #ffffff;
+  --sw-brand-accent: #b5ee7c;
+
+  /* Elevation, focus, shape */
+  --sw-overlay: rgba(23, 33, 29, .48);
+  --sw-shadow: 0 8px 24px rgba(23, 33, 29, .055);
+  --sw-shadow-lg: 0 24px 70px rgba(0, 0, 0, .16);
+  --sw-focus: #245b43;
+  --sw-radius: 2px;
+
+  /* Type */
+  --sw-font: Inter, "Helvetica Neue", Arial, sans-serif;
+
+  /* Text size (prefs.accessibility.fontSize): .9 / 1 / 1.125 / 1.25 */
+  --sw-zoom: 1;
+
+  /* Density (comfortable) */
+  --sw-pad-card: 20px;
+  --sw-pad-cell: 12px 14px;
+  --sw-nav-item-h: 40px;
+  --sw-control-h: 40px;
+  --sw-gap: 16px;
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+
+  --sw-paper: #0f1412;
+  --sw-surface: #161d1a;
+  --sw-surface-2: #1a2320;
+  --sw-soft: #1f2925;
+  --sw-input: #121815;
+
+  --sw-line: #2c3833;
+  --sw-line-strong: #3b4a43;
+
+  --sw-ink: #e8eee9;
+  --sw-ink-2: #c3cdc6;
+  --sw-muted: #9aa69f;
+  --sw-placeholder: #6f7c75;
+
+  --sw-green: #7cc9a0;
+  --sw-green-dark: #a3dcbc;
+  --sw-green-fill: #2f7a55;
+  --sw-green-fill-hover: #276548;
+  --sw-green-soft: #1b2d24;
+  --sw-on-accent: #ffffff;
+
+  --sw-warn: #e3b66d;
+  --sw-warn-soft: #2b2414;
+  --sw-warn-line: #5a4720;
+  --sw-danger: #f0948b;
+  --sw-danger-fill: #b3443b;
+  --sw-danger-soft: #2e1a18;
+  --sw-danger-line: #5c2f2b;
+  --sw-info: #8fc1de;
+  --sw-info-soft: #142430;
+
+  --sw-inverse: #10261c;
+  --sw-inverse-ink: #e8eee9;
+  --sw-brand-accent: #b5ee7c;
+
+  --sw-overlay: rgba(0, 0, 0, .64);
+  --sw-shadow: 0 8px 24px rgba(0, 0, 0, .35);
+  --sw-shadow-lg: 0 24px 70px rgba(0, 0, 0, .55);
+  --sw-focus: #7cc9a0;
+}
+
+/* Text size. Every 100vh/100svh/100dvh in the app must be written as
+   calc(100vh / var(--sw-zoom, 1)) so full-height layouts still fit. */
+html {
+  zoom: var(--sw-zoom, 1);
+}
+
+/* Density */
+html[data-density="compact"] {
+  --sw-pad-card: 14px;
+  --sw-pad-cell: 7px 10px;
+  --sw-nav-item-h: 34px;
+  --sw-control-h: 34px;
+  --sw-gap: 10px;
+}
+
+/* Motion. data-motion="system" keeps the prefers-reduced-motion rule in
+   swiss-theme.css; "reduce" turns motion off regardless of the device. */
+html[data-motion="reduce"] {
+  scroll-behavior: auto !important;
+}
+html[data-motion="reduce"] *,
+html[data-motion="reduce"] *::before,
+html[data-motion="reduce"] *::after {
+  animation-duration: .01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: .01ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* Enhanced focus indicator */
+html[data-focus="enhanced"] :focus-visible {
+  outline: 3px solid var(--sw-focus) !important;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--sw-focus) 25%, transparent);
+}
+
+/* Map tiles in dark mode: dim the imagery, never invert the UI. */
+html[data-theme="dark"] .leaflet-tile-pane {
+  filter: brightness(.82) contrast(1.05);
+}

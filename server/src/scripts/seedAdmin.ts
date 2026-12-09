@@ -4,10 +4,17 @@ import mongoose from "mongoose";
 
 import { connectDB } from "../config/db";
 import { User } from "../models/User";
+import { confirmSeedTarget, SUPERADMIN_HINT } from "./createSuperAdmin";
 
 dotenv.config();
 
+// Local demos only: the password is published in the README. Seeds never create a super admin.
 async function seedAdmin() {
+  if (!(await confirmSeedTarget("npm run seed:admin"))) {
+    process.exitCode = 1;
+    return;
+  }
+
   try {
     await connectDB();
 
@@ -20,43 +27,30 @@ async function seedAdmin() {
 
     if (existingAdmin) {
       console.log("Admin account already exists.");
-      return;
-    }
+    } else {
+      const passwordHash = await bcrypt.hash(
+        adminPassword,
+        12
+      );
 
-    const passwordHash = await bcrypt.hash(
-      adminPassword,
-      12
-    );
-
-    await User.create({
-      firstName: "RENTA",
-      lastName: "Administrator",
-      email: adminEmail,
-      passwordHash,
-      defaultRole: "admin",
-      status: "active",
-      emailVerified: true,
-    });
-
-    console.log("Admin account created successfully!");
-    console.log(`Email: ${adminEmail}`);
-
-    const superEmail = "superadmin@renta.local";
-    const existingSuper = await User.findOne({ email: superEmail });
-    if (!existingSuper) {
       await User.create({
         firstName: "RENTA",
-        lastName: "Superadmin",
-        email: superEmail,
-        passwordHash: await bcrypt.hash("SuperAdmin12345!", 12),
-        defaultRole: "superadmin",
+        lastName: "Administrator",
+        email: adminEmail,
+        passwordHash,
+        defaultRole: "admin",
         status: "active",
         emailVerified: true,
       });
-      console.log(`Superadmin created: ${superEmail}`);
+
+      console.log("Admin account created successfully!");
+      console.log(`Email: ${adminEmail}`);
     }
+
+    console.log(SUPERADMIN_HINT);
   } catch (error) {
     console.error("Admin creation failed:", error);
+    process.exitCode = 1;
   } finally {
     await mongoose.disconnect();
   }

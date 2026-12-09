@@ -14,8 +14,12 @@ import reservationRoutes from "./routes/reservationRoutes";
 import reviewRoutes from "./routes/reviewRoutes";
 import paymentRoutes from "./routes/paymentRoutes";
 import notificationRoutes from "./routes/notificationRoutes";
-import { LISTING_DIR } from "./utils/files";
+import meRoutes from "./routes/meRoutes";
+import settingsRoutes from "./routes/settingsRoutes";
+import superadminRoutes from "./routes/superadminRoutes";
+import mediaRoutes from "./routes/mediaRoutes";
 import { paymongoWebhook } from "./controllers/paymentController";
+import { startMaintenance } from "./services/maintenance";
 
 import { connectDB } from "./config/db";
 import { sanitizeInput } from "./middleware/sanitize";
@@ -96,7 +100,11 @@ app.use("/api/v1/reservations", reservationRoutes);
 app.use("/api/v1/reviews", reviewRoutes);
 app.use("/api/v1/payments", paymentRoutes);
 app.use("/api/v1/notifications", notificationRoutes);
-app.use("/api/v1/media/listings", express.static(LISTING_DIR, { index: false, dotfiles: "deny" }));
+app.use("/api/v1/me", meRoutes);
+app.use("/api/v1/settings", settingsRoutes);
+app.use("/api/v1/superadmin", superadminRoutes);
+// Serve listing photos and avatars from local disk or MongoDB GridFS.
+app.use("/api/v1/media", mediaRoutes);
 
 app.get("/", (_req, res) => {
   res.send("RENTA Backend is running!");
@@ -144,6 +152,7 @@ function productionError(_err: unknown, _req: express.Request, res: express.Resp
 async function startServer() {
   refuseUnsafeProductionConfig();
   await connectDB();
+  startMaintenance();
 
   app.listen(PORT, () => {
     console.log(`RENTA server running at http://localhost:${PORT}`);

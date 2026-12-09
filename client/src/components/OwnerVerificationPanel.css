@@ -1,22 +1,22 @@
 .ovp-card {
-  background: #ffffff;
+  background: var(--sw-surface);
   border: 1px solid #e2ded0;
   border-radius: 18px;
   padding: 26px 28px;
   max-width: 480px;
   margin-top: 20px;
-  color: #102a32;
+  color: var(--sw-ink);
   font-family: "Inter", sans-serif;
 }
 
 .ovp-title {
   font-size: 18px;
   margin: 0 0 14px;
-  color: #102a32;
+  color: var(--sw-ink);
 }
 
 .ovp-muted {
-  color: #71858a;
+  color: var(--sw-muted);
   font-size: 13px;
   margin: 0;
 }
@@ -31,12 +31,12 @@
 
 .ovp-banner.good {
   background: rgba(215, 245, 66, 0.25);
-  color: #4a5c0e;
+  color: var(--sw-green);
 }
 
 .ovp-banner.warn {
   background: #fff8e1;
-  color: #7a5c00;
+  color: var(--sw-warn);
 }
 
 .ovp-banner.bad {
@@ -47,7 +47,7 @@
 .ovp-link-btn {
   border: none;
   background: transparent;
-  color: #061f29;
+  color: var(--sw-ink);
   font-weight: 700;
   font-size: 13px;
   font-family: inherit;
@@ -66,7 +66,7 @@
 .ovp-warning {
   font-size: 12px;
   line-height: 1.6;
-  color: #7a5c00;
+  color: var(--sw-warn);
   background: #fff8e1;
   border-radius: 10px;
   padding: 10px 12px;
@@ -76,7 +76,7 @@
 .ovp-form label {
   font-size: 13px;
   font-weight: 600;
-  color: #102a32;
+  color: var(--sw-ink);
   margin-top: 6px;
 }
 
@@ -86,8 +86,8 @@
   padding: 10px 12px;
   font-size: 14px;
   font-family: inherit;
-  color: #102a32;
-  background: #ffffff;
+  color: var(--sw-ink);
+  background: var(--sw-surface);
 }
 
 .ovp-error {
@@ -99,7 +99,7 @@
 .ovp-submit {
   margin-top: 12px;
   background: #d7f542;
-  color: #061f29;
+  color: var(--sw-ink);
   border: none;
   padding: 12px 20px;
   border-radius: 12px;

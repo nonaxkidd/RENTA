@@ -1,39 +1,34 @@
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import type { ReactNode } from "react";
-
-type Role = "tenant" | "owner" | "admin";
+import { getToken, homeForRole, useStoredUser, type Role } from "../lib/auth";
 
 interface ProtectedRouteProps {
   children: ReactNode;
-  allowedRole: Role;
+  /** Omit to admit any signed-in role. Roles are otherwise matched exactly. */
+  allowedRole?: Role;
 }
 
 function ProtectedRoute({
   children,
   allowedRole,
 }: ProtectedRouteProps) {
-  const token = localStorage.getItem("renta_token");
+  const location = useLocation();
+  // Guarded parse of the stored user; re-renders on sign-in/sign-out.
+  const user = useStoredUser();
+  const token = getToken();
 
-  const storedUser = localStorage.getItem("renta_user");
-
-  if (!token || !storedUser) {
+  if (!token || !user) {
     return <Navigate to="/login" replace />;
   }
 
-  const user = JSON.parse(storedUser);
-  const home = user.role === "admin" || user.role === "superadmin"
-    ? "/admin"
-    : user.role === "owner"
-      ? "/owner"
-      : user.role === "tenant"
-        ? "/tenant"
-        : "/login";
-  const allowed = allowedRole === "admin"
-    ? user.role === "admin" || user.role === "superadmin"
-    : user.role === allowedRole;
+  if (user.mustChangePassword && location.pathname !== "/change-password") {
+    return <Navigate to="/change-password" replace />;
+  }
+
+  const allowed = !allowedRole || user.role === allowedRole;
 
   if (!allowed) {
-    return <Navigate to={home} replace />;
+    return <Navigate to={homeForRole(user.role)} replace />;
   }
 
   return children;

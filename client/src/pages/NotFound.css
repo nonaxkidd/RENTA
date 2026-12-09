@@ -1,0 +1,86 @@
+.nf-page {
+  flex: 1;
+  min-height: calc(100vh / var(--sw-zoom, 1));
+  display: grid;
+  place-items: center;
+  padding: 48px 16px;
+  box-sizing: border-box;
+  background: var(--sw-paper);
+  color: var(--sw-ink);
+  font-family: var(--sw-font);
+}
+
+.nf-panel {
+  width: min(560px, 100%);
+  box-sizing: border-box;
+  padding: 32px;
+  background: var(--sw-surface);
+  border: 1px solid var(--sw-line);
+  border-radius: var(--sw-radius);
+}
+
+.nf-brand {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: 32px;
+  color: var(--sw-ink);
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -.045em;
+  text-decoration: none;
+}
+
+.nf-brand-mark {
+  color: var(--sw-green);
+}
+
+.nf-eyebrow {
+  margin: 0 0 12px;
+  color: var(--sw-green);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.nf-page .nf-title {
+  margin: 0 0 12px;
+  color: var(--sw-ink);
+  font-family: var(--sw-font);
+  font-size: clamp(26px, 2.4vw, 34px);
+  font-weight: 650;
+  letter-spacing: -.045em;
+  line-height: 1.1;
+}
+
+.nf-text {
+  max-width: 640px;
+  margin: 0 0 24px;
+  color: var(--sw-muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.nf-home {
+  display: inline-flex;
+  align-items: center;
+  height: var(--sw-control-h, 40px);
+  padding: 0 16px;
+  background: var(--sw-green-fill);
+  color: var(--sw-on-accent);
+  border-radius: var(--sw-radius);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.nf-home:hover {
+  background: var(--sw-green-fill-hover);
+}
+
+@media (max-width: 480px) {
+  .nf-panel {
+    padding: 24px 20px;
+  }
+}

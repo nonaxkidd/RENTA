@@ -1,7 +1,7 @@
 .cmpg-page {
   min-height: 100vh;
   background: #f3f2eb;
-  color: #102a32;
+  color: var(--sw-ink);
   font-family: "Inter", sans-serif;
 }
 
@@ -25,7 +25,7 @@
   height: 32px;
   border-radius: 50%;
   background: #d7f542;
-  color: #061f29;
+  color: var(--sw-ink);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -71,11 +71,11 @@
   font-size: 32px;
   letter-spacing: -1px;
   margin: 0 0 20px;
-  color: #102a32;
+  color: var(--sw-ink);
 }
 
 .cmpg-summary {
-  background: #ffffff;
+  background: var(--sw-surface);
   border: 1px solid #e2ded0;
   border-radius: 14px;
   padding: 16px 20px;
@@ -86,18 +86,18 @@
   margin: 0;
   font-size: 14px;
   line-height: 1.7;
-  color: #102a32;
+  color: var(--sw-ink);
 }
 
 .cmpg-summary p + p {
   margin-top: 4px;
-  color: #71858a;
+  color: var(--sw-muted);
 }
 
 /* TABLE */
 
 .cmpg-table {
-  background: #ffffff;
+  background: var(--sw-surface);
   border: 1px solid #e2ded0;
   border-radius: 18px;
   padding: 8px 22px 14px;
@@ -123,7 +123,7 @@
 .cmpg-label {
   font-size: 12px;
   font-weight: 700;
-  color: #71858a;
+  color: var(--sw-muted);
   text-transform: uppercase;
   letter-spacing: 0.5px;
   padding-top: 2px;
@@ -131,7 +131,7 @@
 
 .cmpg-cell {
   font-size: 14px;
-  color: #102a32;
+  color: var(--sw-ink);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -148,7 +148,7 @@
 
 .cmpg-tag {
   background: #d7f542;
-  color: #061f29;
+  color: var(--sw-ink);
   font-size: 11px;
   font-weight: 800;
   padding: 3px 10px;
@@ -175,7 +175,7 @@
   align-items: center;
   justify-content: center;
   background: linear-gradient(135deg, #d7e0d8, #eef2ea);
-  color: #3d5244;
+  color: var(--sw-ink-2);
   font-weight: 700;
 }
 
@@ -186,7 +186,7 @@
 .cmpg-listing-title {
   font-weight: 700;
   font-size: 16px;
-  color: #102a32;
+  color: var(--sw-ink);
   text-decoration: none;
 }
 
@@ -197,20 +197,20 @@
 .cmpg-listing-sub {
   margin: 4px 0 0;
   font-size: 13px;
-  color: #71858a;
+  color: var(--sw-muted);
 }
 
 .cmpg-listing-price {
   margin: 10px 0 0;
   font-size: 22px;
   font-weight: 800;
-  color: #102a32;
+  color: var(--sw-ink);
 }
 
 .cmpg-listing-price span {
   font-size: 12px;
   font-weight: 500;
-  color: #71858a;
+  color: var(--sw-muted);
 }
 
 /* AMENITIES / RULES */
@@ -223,7 +223,7 @@
 
 .cmpg-chip {
   background: #eceae0;
-  color: #102a32;
+  color: var(--sw-ink);
   font-size: 12px;
   padding: 4px 10px;
   border-radius: 999px;
@@ -231,7 +231,7 @@
 
 .cmpg-chip.unique {
   background: rgba(181, 238, 124, 0.35);
-  color: #4a5c0e;
+  color: var(--sw-green);
   font-weight: 700;
 }
 
@@ -239,7 +239,7 @@
   margin: 0;
   padding: 0 0 12px 188px;
   font-size: 12px;
-  color: #71858a;
+  color: var(--sw-muted);
   border-bottom: 1px solid #f0eee5;
 }
 
@@ -250,7 +250,7 @@
 }
 
 .cmpg-none {
-  color: #71858a;
+  color: var(--sw-muted);
 }
 
 /* STATES */
@@ -267,7 +267,7 @@
 }
 
 .cmpg-error {
-  color: #102a32;
+  color: var(--sw-ink);
   font-size: 15px;
   margin: 0;
 }
@@ -287,7 +287,7 @@
   width: 36px;
   height: 36px;
   border: 3px solid rgba(6, 31, 41, 0.15);
-  border-top-color: #061f29;
+  border-top-color: var(--sw-ink);
   border-radius: 50%;
   animation: cmpg-spin 0.8s linear infinite;
 }

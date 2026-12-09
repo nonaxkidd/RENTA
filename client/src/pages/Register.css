@@ -28,7 +28,7 @@
   padding: 14px 16px;
   border-radius: 12px;
   border: 1px solid #d4dcda;
-  background: #ffffff;
+  background: var(--sw-surface);
 
   cursor: pointer;
   text-align: left;
@@ -40,12 +40,12 @@
 .role-title {
   font-size: 14px;
   font-weight: 700;
-  color: #102a32;
+  color: var(--sw-ink);
 }
 
 .role-sub {
   font-size: 12px;
-  color: #71858a;
+  color: var(--sw-muted);
 }
 
 .role-option:hover {

@@ -61,7 +61,7 @@
   justify-content: center;
 
   background: #b5ee7c;
-  color: #061f29;
+  color: var(--sw-ink);
 
   font-size: 19px;
   font-weight: 800;
@@ -146,7 +146,7 @@
   padding: 40px;
 
   background: #f3f2eb;
-  color: #102a32;
+  color: var(--sw-ink);
 }
 
 
@@ -160,7 +160,7 @@
 .auth-back {
   display: inline-flex;
   margin-bottom: 22px;
-  color: #102a32;
+  color: var(--sw-ink);
   text-decoration: none;
   font-size: 14px;
   font-weight: 650;
@@ -191,7 +191,7 @@
 
 .login-heading h2 {
   margin: 0;
-  color: #061f29;
+  color: var(--sw-ink);
   font-weight: 800;
   font-size: 46px;
   line-height: 1;
@@ -201,7 +201,7 @@
 .login-heading p {
   margin-top: 12px;
 
-  color: #71858a;
+  color: var(--sw-muted);
   font-size: 15px;
 }
 
@@ -247,7 +247,7 @@
 }
 
 .forgot-button:hover {
-  color: #102a32;
+  color: var(--sw-ink);
 }
 
 
@@ -262,8 +262,8 @@
   border: 1px solid #d4dcda;
   border-radius: 12px;
 
-  background: #ffffff;
-  color: #102a32;
+  background: var(--sw-surface);
+  color: var(--sw-ink);
 
   font-family: inherit;
   font-size: 15px;
@@ -318,7 +318,7 @@
   border-radius: 12px;
 
   background: #b5ee7c;
-  color: #061f29;
+  color: var(--sw-ink);
 
   font-family: inherit;
   font-size: 15px;
@@ -361,7 +361,7 @@
 }
 
 .register-prompt a {
-  color: #102a32;
+  color: var(--sw-ink);
   font-weight: 700;
   text-decoration: none;
 }
