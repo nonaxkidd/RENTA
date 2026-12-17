@@ -1,0 +1,64 @@
+/* Calapan look for the tenant dashboard only (light mode).
+   Redefines the --sw-* tokens inside .yt-shell; nothing outside it changes.
+   Dark mode keeps the shared dark tokens. Delete this file to return to sage. */
+
+html[data-theme="light"] .yt-shell {
+  --sw-paper: #f5f4ed;
+  --sw-surface: #ffffff;
+  --sw-surface-2: #fbfaf5;
+  --sw-soft: #eceadf;
+  --sw-input: #ffffff;
+  --sw-line: #e2ded0;
+  --sw-line-strong: #cfcab8;
+  --sw-ink: #061f29;
+  --sw-ink-2: #3d4f55;
+  --sw-muted: #5c6b70;
+  --sw-placeholder: #7c898d;
+  --sw-green: #061f29;
+  --sw-green-dark: #0d3442;
+  --sw-green-fill: #061f29;
+  --sw-green-fill-hover: #0d3442;
+  --sw-green-soft: #eef8e3;
+  --sw-on-accent: #ffffff;
+  --sw-inverse: #061f29;
+  --sw-inverse-ink: #f5f4ed;
+  --sw-focus: #061f29;
+  --sw-shadow: 0 8px 24px rgba(6, 31, 41, 0.07);
+}
+
+/* Navy sidebar: the same shared rules, fed sidebar-only token values. */
+html[data-theme="light"] .yt-shell .yt-sidebar {
+  --sw-surface: #061f29;
+  --sw-line: rgba(245, 244, 237, 0.12);
+  --sw-ink-2: #f5f4ed;
+  --sw-muted: rgba(245, 244, 237, 0.62);
+  --sw-soft: rgba(245, 244, 237, 0.08);
+  --sw-green-soft: rgba(181, 238, 124, 0.16);
+  --sw-green: #b5ee7c;
+}
+
+html[data-theme="light"] .yt-shell .yt-sidebar-item:focus-visible {
+  outline: 2px solid #b5ee7c;
+  outline-offset: -2px;
+}
+
+/* Fixed sage colours in the shared theme, replaced inside the tenant dashboard only. */
+html[data-theme="light"] .yt-shell .result-card:hover,
+html[data-theme="light"] .yt-shell .compact-card:hover,
+html[data-theme="light"] .yt-shell .bracket-listing-card:hover {
+  border-color: #cfcab8 !important;
+}
+
+html[data-theme="light"] .yt-shell .verified-badge,
+html[data-theme="light"] .yt-shell .compact-verified,
+html[data-theme="light"] .yt-shell .bracket-verified-tag {
+  border-color: #d3e9bd !important;
+}
+
+html[data-theme="light"] .yt-shell .yt-reservation-status.status-confirmed {
+  border-color: #d3e9bd;
+}
+
+html[data-theme="light"] .yt-shell .yt-reservation-receipt {
+  background: var(--sw-surface-2);
+}
