@@ -15,6 +15,7 @@ import type { CompareItem } from "../components/CompareWidgets";
 import "../components/CompareWidgets.css";
 import "./tenantDashboard.css";
 import "./tenant/tenantCalapan.css";
+import "./dashboardPolish.css";
 import { StatusBadge } from "../components/ui/Badge";
 import ListingImage from "../components/ListingImage";
 import { TenantCardGrid, TenantCardSkeletons, TenantEmptyState, TenantListingCard, TenantSummaryStrip, type SummaryItem } from "./tenant/TenantViewParts";

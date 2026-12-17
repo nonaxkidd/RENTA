@@ -12,6 +12,7 @@ import { apiErrorMessage } from "../lib/apiError";
 import { contactFieldError } from "../utils/contact";
 import "./AdminDashboard.css";
 import "./admin/adminCalapan.css";
+import "./dashboardPolish.css";
 
 interface RentaUser {
   id?: string;
@@ -971,7 +972,7 @@ function AdminDashboard() {
                         <p className="adash-note">Disapproval comment: {listing.reviewNote}</p>
                       )}
                     </div>
-                    <span className={`adash-pill ${listing.verified ? "good" : "warn"}`}>
+                    <span className={`adash-pill ${listing.verified ? "good" : listing.reviewNote ? "bad" : "warn"}`}>
                       {listing.verified ? "Approved" : listing.reviewNote ? "Disapproved" : "Awaiting approval"}
                     </span>
                     <div className="adash-actions">
@@ -1163,9 +1164,11 @@ function AdminDashboard() {
           title="Users"
           subtitle="Add or edit accounts, reset a hashed password, or deactivate, archive, and restore them."
         />
-        <button className="adash-btn primary" onClick={() => setShowCreateUser((open) => !open)}>
-          {showCreateUser ? "Close" : "Add user"}
-        </button>
+        <div className="awx-toolbar">
+          <button className="adash-btn primary" onClick={() => setShowCreateUser((open) => !open)}>
+            {showCreateUser ? "Close" : "Add user"}
+          </button>
+        </div>
         {userMessage && <p className="adash-note">{userMessage}</p>}
         {showCreateUser && (
           <form className="adash-inline-form" onSubmit={createAccount}>

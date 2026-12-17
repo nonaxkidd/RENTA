@@ -12,6 +12,7 @@ import PhoneTour from "../components/PhoneTour";
 import ConfirmDialog from "../components/ConfirmDialog";
 import "./OwnerDashboard.css";
 import "./owner/ownerCalapan.css";
+import "./dashboardPolish.css";
 import { StatusBadge } from "../components/ui/Badge";
 import { OwnerCardSkeletons, OwnerEmptyState, OwnerNextSteps, type NextStep } from "./owner/OwnerViewParts";
 
@@ -704,6 +705,7 @@ function OwnerDashboard() {
                     className="odash-listing-thumb"
                     style={listing.imageUrl ? { backgroundImage: `url(${listing.imageUrl})` } : undefined}
                   >
+                    {!listing.imageUrl && <span className="onx-no-photo">No photo yet</span>}
                     <span className={listing.verified ? "odash-badge verified" : listing.reviewNote ? "odash-badge rejected" : "odash-badge pending"}>
                       {listing.verified ? "Verified" : listing.reviewNote ? "Disapproved" : "Pending review"}
                     </span>
@@ -805,23 +807,40 @@ function OwnerDashboard() {
             />
           )
         ) : (
-          reservations.map((reservation) => (
-            <div className="odash-listing-card" key={reservation._id} style={{ marginBottom: 12 }}>
-              <div className="odash-listing-info">
+          <div className="onx-res-list">
+            {reservations.map((reservation) => (
+              <article className="onx-res-card" key={reservation._id}>
                 <div className="onx-res-head">
                   <h3>{reservation.unitId?.title || "Listing"}</h3>
                   <StatusBadge kind="reservation" status={reservation.queueStatus} />
                 </div>
-                <p>
-                  {reservation.tenantId?.firstName} {reservation.tenantId?.lastName} · {reservation.tenantId?.email}
-                </p>
-                <p>
-                  Move-in {new Date(reservation.intendedMoveIn).toLocaleDateString()} · Move-out {reservation.requestedMoveOut ? new Date(reservation.requestedMoveOut).toLocaleDateString() : "Not set"} · {reservation.occupants} occupant(s)
-                  {reservation.queuePosition ? ` · queue #${reservation.queuePosition}` : ""}
-                </p>
-                {reservation.notes && <p className="odash-hint">{reservation.notes}</p>}
+                <dl className="onx-res-facts">
+                  <div>
+                    <dt>Tenant</dt>
+                    <dd>
+                      {reservation.tenantId?.firstName} {reservation.tenantId?.lastName}
+                      {reservation.tenantId?.email ? <span>{reservation.tenantId.email}</span> : null}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Move-in</dt>
+                    <dd>{new Date(reservation.intendedMoveIn).toLocaleDateString()}</dd>
+                  </div>
+                  <div>
+                    <dt>Move-out</dt>
+                    <dd>{reservation.requestedMoveOut ? new Date(reservation.requestedMoveOut).toLocaleDateString() : "Not set"}</dd>
+                  </div>
+                  <div>
+                    <dt>Occupants</dt>
+                    <dd>
+                      {reservation.occupants}
+                      {reservation.queuePosition ? <span>Queue #{reservation.queuePosition}</span> : null}
+                    </dd>
+                  </div>
+                </dl>
+                {reservation.notes && <p className="onx-res-note">{reservation.notes}</p>}
                 {reservation.queueStatus === "queued" && (
-                  <>
+                  <div className="onx-res-decide">
                     <textarea
                       rows={2}
                       placeholder="Comment (required if you disapprove)"
@@ -830,19 +849,19 @@ function OwnerDashboard() {
                         setReservationNotes((current) => ({ ...current, [reservation._id]: event.target.value }))
                       }
                     />
-                    <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+                    <div className="onx-res-actions">
                       <button type="button" className="odash-new-btn" onClick={() => promptReservationDecision(reservation._id, "approve")}>
                         Approve
                       </button>
-                      <button type="button" className="odash-new-btn" onClick={() => promptReservationDecision(reservation._id, "reject")}>
+                      <button type="button" className="odash-new-btn onx-danger" onClick={() => promptReservationDecision(reservation._id, "reject")}>
                         Disapprove
                       </button>
                     </div>
-                  </>
+                  </div>
                 )}
-              </div>
-            </div>
-          ))
+              </article>
+            ))}
+          </div>
         )}
       </>
     );

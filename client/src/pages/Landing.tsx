@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { MapContainer, Marker, TileLayer } from "react-leaflet";
-import L from "leaflet";
+import { MapContainer, TileLayer } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import ListingImage from "../components/ListingImage";
 import { LockToCalapan } from "../components/BarangayPinMap";
+import PriceClusterMarkers from "../components/PriceClusterMarkers";
 import api from "../services/api";
 import "./Landing.css";
 
@@ -31,15 +31,6 @@ function formatRelativeTime(dateString: string) {
   if (diffDays <= 0) return "Updated today";
   if (diffDays === 1) return "Updated yesterday";
   return `Updated ${diffDays} days ago`;
-}
-
-function createPriceIcon(priceLabel: string) {
-  return L.divIcon({
-    className: "price-marker-wrapper",
-    html: `<div class="price-pin verified">${priceLabel}</div>`,
-    iconSize: [70, 30],
-    iconAnchor: [35, 15],
-  });
 }
 
 function Landing() {
@@ -163,6 +154,11 @@ function Landing() {
   }
 
   const barangaysMappedCount = new Set(listings.map((listing) => listing.barangay)).size;
+  const mapPins = useMemo(
+    () => listings.map((listing) => ({ id: listing._id, title: listing.title, lat: listing.lat, lng: listing.lng, price: listing.price })),
+    [listings],
+  );
+
   const chipBarangays = useMemo(() => {
     const names = new Set(listings.map((listing) => listing.barangay));
     return [...names].sort((a, b) => a.localeCompare(b));
@@ -277,14 +273,10 @@ function Landing() {
                 eventHandlers={{ load: () => setMapLoading(false) }}
               />
               <LockToCalapan />
-              {listings.map((listing) => (
-                <Marker
-                  key={listing._id}
-                  position={[listing.lat, listing.lng]}
-                  icon={createPriceIcon(`₱${listing.price.toLocaleString()}`)}
-                  eventHandlers={{ click: () => navigate(`/listings/${listing._id}`) }}
-                />
-              ))}
+              <PriceClusterMarkers
+                items={mapPins}
+                onOpen={(id) => navigate(`/listings/${id}`)}
+              />
             </MapContainer>
           </div>
         </section>

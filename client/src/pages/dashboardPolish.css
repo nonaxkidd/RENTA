@@ -1,0 +1,184 @@
+/* Shared layout fixes and visual polish for the tenant, owner and admin
+   dashboards only (.yt-shell, .odash-shell, .adash-shell). The superadmin
+   dashboard and public pages are not affected.
+   Not restyled here: owner listing-card actions (.odash-listing-action) and
+   .adash-listing-grid. */
+
+/* ---------- Layout (both themes) ---------- */
+
+/* The app root sets 18px text with a fixed 26px line height; anything inside a
+   dashboard that does not set its own size inherited both. */
+.yt-shell,
+.odash-shell,
+.adash-shell {
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* Top bar and sidebar share one height so the sidebar never slides under the
+   bar or runs off the bottom of the window while the page scrolls. */
+.yt-shell .yt-topbar,
+.odash-shell .odash-topbar,
+.adash-shell .adash-topbar {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 100 !important;
+  box-sizing: border-box !important;
+  height: 56px !important;
+  min-height: 56px !important;
+}
+
+.yt-shell .yt-sidebar,
+.odash-shell .odash-sidebar,
+.adash-shell .adash-sidebar {
+  position: sticky !important;
+  top: 56px !important;
+  box-sizing: border-box !important;
+  height: calc(100vh - 56px) !important;
+  height: calc(100dvh - 56px) !important;
+  align-self: flex-start !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+}
+
+/* ---------- Visual polish (light mode) ---------- */
+
+html[data-theme="light"] :is(.yt-shell, .odash-shell, .adash-shell) {
+  --dp-radius: 12px;
+  --dp-radius-sm: 10px;
+  --dp-shadow: 0 1px 2px rgba(6, 31, 41, 0.04), 0 6px 18px rgba(6, 31, 41, 0.05);
+  --dp-shadow-hover: 0 2px 4px rgba(6, 31, 41, 0.05), 0 14px 32px rgba(6, 31, 41, 0.1);
+}
+
+/* Top bar: soft divider and the round lime brand mark used on the public pages. */
+html[data-theme="light"] :is(.yt-topbar, .odash-topbar, .adash-topbar) {
+  box-shadow: 0 1px 0 var(--sw-line), 0 4px 16px rgba(6, 31, 41, 0.04) !important;
+  border-bottom: 0 !important;
+}
+
+html[data-theme="light"] .yt-shell .yt-logo .logo-circle,
+html[data-theme="light"] .odash-shell .odash-logo-circle,
+html[data-theme="light"] .adash-shell .adash-logo-circle {
+  border-radius: 50% !important;
+  background: #b5ee7c !important;
+  color: #061f29 !important;
+}
+
+/* Sidebar items: rounded, lime active pill without the square side bar. */
+html[data-theme="light"] :is(.yt-sidebar-item, .odash-sidebar-item, .adash-sidebar-item) {
+  border-radius: var(--dp-radius-sm) !important;
+  border-left: 0 !important;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+html[data-theme="light"] :is(.yt-sidebar-item, .odash-sidebar-item, .adash-sidebar-item).active {
+  border-left: 0 !important;
+  box-shadow: inset 3px 0 0 #b5ee7c;
+}
+
+/* Page titles: the same weight and tracking as the public pages. */
+html[data-theme="light"] .yt-shell .dash-welcome h1,
+html[data-theme="light"] .yt-shell .yt-page-title,
+html[data-theme="light"] .yt-shell h1,
+html[data-theme="light"] .odash-shell .odash-header h1,
+html[data-theme="light"] .adash-shell .adash-header h1 {
+  font-weight: 700 !important;
+  letter-spacing: -0.03em !important;
+}
+
+/* Eyebrows get a small lime bar, as on the landing page. */
+html[data-theme="light"] :is(.dash-eyebrow, .odash-eyebrow, .adash-eyebrow) {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 8px;
+  color: var(--sw-ink) !important;
+}
+
+html[data-theme="light"] :is(.dash-eyebrow, .odash-eyebrow, .adash-eyebrow)::before {
+  content: "";
+  width: 18px;
+  height: 4px;
+  border-radius: 2px;
+  background: #b5ee7c;
+}
+
+/* Cards and panels: rounded with a soft shadow. */
+html[data-theme="light"] .yt-shell :is(.result-card, .compact-card, .bracket-listing-card, .profile-card, .yt-reservation-card, .tnv-summary-item, .tnv-card),
+html[data-theme="light"] .odash-shell :is(.odash-listing-card, .odash-profile-card, .odash-form, .onx-res-card),
+html[data-theme="light"] .adash-shell :is(.adash-card, .adash-panel, .adash-stat-card, .adash-audit-row, .adash-table, .adash-attention-row, .awx-card) {
+  border-radius: var(--dp-radius) !important;
+  box-shadow: var(--dp-shadow) !important;
+}
+
+html[data-theme="light"] .yt-shell :is(.result-card, .compact-card, .bracket-listing-card, .tnv-card):hover,
+html[data-theme="light"] .odash-shell .odash-listing-card:hover {
+  box-shadow: var(--dp-shadow-hover) !important;
+}
+
+html[data-theme="light"] .adash-shell .adash-table {
+  overflow: hidden;
+}
+
+html[data-theme="light"] :is(.yt-shell, .odash-shell, .adash-shell) :is(.adash-empty, .onx-empty, .tnv-empty, .empty-state) {
+  border-radius: var(--dp-radius) !important;
+}
+
+/* Buttons and inputs: rounded corners (owner listing-card actions excluded). */
+html[data-theme="light"] .odash-shell :is(.odash-new-btn:not(.odash-listing-action), .odash-submit-btn, .odash-profile-logout),
+html[data-theme="light"] .adash-shell :is(.adash-btn, .adash-profile-logout),
+html[data-theme="light"] .yt-shell :is(.yt-reservation-button, .profile-logout-btn) {
+  border-radius: var(--dp-radius-sm) !important;
+}
+
+html[data-theme="light"] .odash-shell .odash-form :is(input, select, textarea),
+html[data-theme="light"] .adash-shell :is(.adash-inline-form, .adash-filters, .adash-modal) :is(input, select, textarea),
+html[data-theme="light"] .adash-shell .adash-main > select,
+html[data-theme="light"] .yt-shell .filter-row select {
+  border-radius: var(--dp-radius-sm) !important;
+}
+
+/* Status pills and chips: fully rounded. */
+html[data-theme="light"] .yt-shell :is(.verified-badge, .compact-verified, .bracket-verified-tag, .yt-reservation-status),
+html[data-theme="light"] .odash-shell :is(.odash-badge, .odash-listing-status),
+html[data-theme="light"] .adash-shell :is(.adash-pill, .adash-chip-count) {
+  border-radius: 999px !important;
+}
+
+html[data-theme="light"] .adash-shell .adash-chip,
+html[data-theme="light"] .yt-shell .filter-pill {
+  border-radius: 999px !important;
+}
+
+/* Settings (rendered inside each dashboard): a proper file picker button. */
+html[data-theme="light"] :is(.yt-shell, .odash-shell, .adash-shell) input[type="file"] {
+  padding: 6px !important;
+  height: auto !important;
+  border-radius: var(--dp-radius-sm) !important;
+  font-size: 13px;
+  color: var(--sw-muted);
+}
+
+html[data-theme="light"] :is(.yt-shell, .odash-shell, .adash-shell) input[type="file"]::file-selector-button {
+  margin-right: 12px;
+  padding: 8px 14px;
+  border: 1px solid var(--sw-line-strong);
+  border-radius: 8px;
+  background: var(--sw-surface-2);
+  color: var(--sw-ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+html[data-theme="light"] :is(.yt-shell, .odash-shell, .adash-shell) input[type="file"]::file-selector-button:hover {
+  border-color: var(--sw-ink);
+}
+
+html[data-theme="light"] :is(.yt-shell, .odash-shell, .adash-shell) :is(.sw-input, .sw-select) {
+  border-radius: var(--dp-radius-sm) !important;
+}
+
+html[data-theme="light"] :is(.yt-shell, .odash-shell, .adash-shell) .rset-nav button,
+html[data-theme="light"] :is(.yt-shell, .odash-shell, .adash-shell) [class*="settings-nav"] button {
+  border-radius: var(--dp-radius-sm) !important;
+}

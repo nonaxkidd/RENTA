@@ -184,6 +184,7 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
+  align-items: start;
 }
 
 /* Shared Field / Button, styled for this page group only */
@@ -191,6 +192,7 @@
 .auth-page .renta-field {
   display: grid;
   gap: 6px;
+  align-content: start;
 }
 
 .auth-page .renta-field > span:first-child {

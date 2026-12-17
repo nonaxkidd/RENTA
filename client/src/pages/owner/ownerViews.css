@@ -218,3 +218,140 @@
   .odash-shell .onx-skeletons { grid-template-columns: 1fr; }
   .odash-shell .onx-step-items li { flex-direction: column; }
 }
+
+/* Next steps: cards keep their own height instead of stretching to the tallest. */
+.odash-shell .onx-next-grid {
+  align-items: start;
+}
+
+.odash-shell .onx-step-items li,
+.odash-shell .onx-step-item-note {
+  line-height: 1.45;
+}
+
+/* Owner listing cards without a photo. */
+.odash-shell .odash-listing-thumb {
+  position: relative;
+}
+
+.odash-shell .onx-no-photo {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--sw-soft);
+  color: var(--sw-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.odash-shell .odash-listing-thumb .odash-badge {
+  position: relative;
+  z-index: 1;
+}
+
+/* Reservation requests. */
+.odash-shell .onx-res-list {
+  display: grid;
+  gap: 12px;
+}
+
+.odash-shell .onx-res-card {
+  display: grid;
+  gap: 14px;
+  padding: 18px 20px;
+  border: 1px solid var(--sw-line);
+  border-radius: 12px;
+  background: var(--sw-surface);
+}
+
+.odash-shell .onx-res-card h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--sw-ink);
+}
+
+.odash-shell .onx-res-facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr));
+  gap: 12px 20px;
+  margin: 0;
+}
+
+.odash-shell .onx-res-facts dt {
+  margin: 0 0 2px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--sw-muted);
+}
+
+.odash-shell .onx-res-facts dd {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--sw-ink);
+  overflow-wrap: anywhere;
+}
+
+.odash-shell .onx-res-facts dd span {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--sw-muted);
+}
+
+.odash-shell .onx-res-note {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--sw-surface-2);
+  font-size: 12px;
+  color: var(--sw-muted);
+}
+
+.odash-shell .onx-res-decide {
+  display: grid;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--sw-line);
+}
+
+.odash-shell .onx-res-decide textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid var(--sw-line);
+  border-radius: 10px;
+  background: var(--sw-input);
+  color: var(--sw-ink);
+  font: inherit;
+  font-size: 14px;
+  resize: vertical;
+}
+
+.odash-shell .onx-res-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.odash-shell .onx-res-actions .odash-new-btn.onx-danger {
+  background: var(--sw-surface) !important;
+  color: var(--sw-danger) !important;
+  border: 1px solid var(--sw-danger-line) !important;
+}
+
+.odash-shell .onx-res-actions .odash-new-btn.onx-danger:hover {
+  background: var(--sw-danger-soft) !important;
+}
+
+@media (max-width: 720px) {
+  .odash-shell .onx-res-facts {
+    grid-template-columns: 1fr 1fr;
+  }
+}

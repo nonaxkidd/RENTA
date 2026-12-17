@@ -88,3 +88,130 @@
 @media (max-width: 480px) {
   .adash-shell .awx-grid { grid-template-columns: 1fr; }
 }
+
+/* swiss-theme.css paints every .adash-actions button as a filled primary
+   button; give neutral and danger decisions their own look again. */
+.adash-shell .adash-actions .adash-btn.neutral {
+  background: var(--sw-surface) !important;
+  color: var(--sw-ink) !important;
+  border: 1px solid var(--sw-line-strong) !important;
+}
+
+.adash-shell .adash-actions .adash-btn.neutral:hover {
+  background: var(--sw-soft) !important;
+}
+
+.adash-shell .adash-actions .adash-btn.danger,
+.adash-shell .adash-modal-actions .adash-btn.danger {
+  background: var(--sw-surface) !important;
+  color: var(--sw-danger) !important;
+  border: 1px solid var(--sw-danger-line) !important;
+}
+
+.adash-shell .adash-actions .adash-btn.danger:hover,
+.adash-shell .adash-modal-actions .adash-btn.danger:hover {
+  background: var(--sw-danger-soft) !important;
+}
+
+.adash-shell .adash-actions .adash-btn.danger-solid,
+.adash-shell .adash-modal-actions .adash-btn.danger-solid {
+  background: var(--sw-danger-fill) !important;
+  color: #ffffff !important;
+  border: 1px solid var(--sw-danger-fill) !important;
+}
+
+.adash-shell .adash-actions .adash-btn {
+  min-height: 40px;
+  padding: 0 16px;
+  font-weight: 650;
+}
+
+/* Owner documents: real buttons instead of the browser's grey default. */
+.adash-shell .adash-doc {
+  background: var(--sw-surface-2);
+  gap: 8px;
+}
+
+.adash-shell .adash-doc-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 38px;
+  box-sizing: border-box;
+  padding: 0 14px;
+  border: 1px solid var(--sw-line-strong);
+  border-radius: 10px;
+  background: var(--sw-surface);
+  color: var(--sw-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  text-decoration: none;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.adash-shell .adash-doc-link:hover {
+  border-color: var(--sw-ink);
+  background: var(--sw-soft);
+}
+
+.adash-shell .adash-doc-link:focus-visible {
+  outline: 2px solid var(--sw-focus);
+  outline-offset: 2px;
+}
+
+/* Users: space between the "Add user" button and the filter chips. */
+.adash-shell .awx-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+
+/* Status pills: clear tones on the cream page. */
+.adash-shell .adash-pill.bad {
+  background: var(--sw-danger-soft);
+  color: var(--sw-danger);
+}
+
+.adash-shell .adash-pill.warn {
+  background: var(--sw-warn-soft);
+  color: var(--sw-warn);
+}
+
+.adash-shell .adash-pill.good {
+  background: var(--sw-green-soft);
+  color: var(--sw-green);
+}
+
+/* Filter chip counts: a quiet pill instead of a lime square. */
+.adash-shell .adash-chip-count {
+  min-width: 20px;
+  padding: 1px 7px;
+  text-align: center;
+}
+
+/* Listings without a photo: a light placeholder instead of a dark block. */
+html[data-theme="light"] .adash-shell .adash-thumb:not([style*="background-image"]) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--sw-soft);
+  border: 1px dashed var(--sw-line-strong);
+  box-sizing: border-box;
+}
+
+html[data-theme="light"] .adash-shell .adash-thumb:not([style*="background-image"])::after {
+  content: "No photo";
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--sw-muted);
+}
+
+/* Review notes had a fixed cream background, unreadable in dark mode. */
+html[data-theme="dark"] .adash-shell .adash-note {
+  background: var(--sw-surface-2);
+}

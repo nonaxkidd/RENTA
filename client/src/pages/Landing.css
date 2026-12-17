@@ -742,3 +742,302 @@
     display: none;
   }
 }
+
+/* ------------------------------------------------------------------
+   Light content area. The nav and hero stay navy as a brand band; every
+   section below the hero is cream with navy text, like the rest of the app.
+   ------------------------------------------------------------------ */
+.landing-page {
+  background: var(--ld-cream) !important;
+  color: var(--ld-navy) !important;
+}
+
+.landing-page .landing-nav {
+  background: var(--ld-navy) !important;
+  color: var(--ld-cream) !important;
+}
+
+.landing-page section.hero {
+  position: relative;
+  background: var(--ld-navy) !important;
+  box-shadow: 0 0 0 100vmax var(--ld-navy);
+  clip-path: inset(0 -100vmax);
+}
+
+.landing-page .browse-chips,
+.landing-page .listings-section,
+.landing-page .how-it-works {
+  color: var(--ld-navy) !important;
+  border-top: 1px solid #e2ded0;
+}
+
+.landing-page .browse-chips {
+  border-top: none;
+  padding-top: 40px !important;
+}
+
+.landing-page .listings-heading h2,
+.landing-page .browse-chips h2,
+.landing-page .how-it-works h2,
+.landing-page .listing-info h3,
+.landing-page .how-card h3 {
+  color: var(--ld-navy) !important;
+}
+
+.landing-page .browse-chips h2,
+.landing-page .listings-heading h2,
+.landing-page .how-it-works h2 {
+  font-size: clamp(28px, 3.2vw, 40px) !important;
+}
+
+.landing-page .browse-chips .section-eyebrow,
+.landing-page .listings-section .section-eyebrow,
+.landing-page .how-it-works .section-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #3f6212 !important;
+}
+
+.landing-page .browse-chips .section-eyebrow::before,
+.landing-page .listings-section .section-eyebrow::before,
+.landing-page .how-it-works .section-eyebrow::before {
+  content: "";
+  width: 18px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--ld-lime);
+}
+
+.landing-page .chip {
+  border-color: #d9d5c6;
+  background: #ffffff;
+  color: var(--ld-navy);
+  font-weight: 500;
+}
+
+.landing-page .chip:hover {
+  border-color: var(--ld-navy);
+  background: #ffffff;
+  color: var(--ld-navy);
+}
+
+.landing-page .chip.active {
+  background: var(--ld-navy);
+  border-color: var(--ld-navy);
+  color: var(--ld-cream);
+}
+
+.landing-page .listing-card,
+.landing-page .skeleton-card {
+  background: #ffffff !important;
+  border: 1px solid #e2ded0 !important;
+  color: var(--ld-navy) !important;
+  box-shadow: 0 1px 2px rgba(6, 31, 41, 0.04) !important;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease !important;
+}
+
+.landing-page .listing-card:hover {
+  border-color: #cfcab8 !important;
+  box-shadow: 0 12px 28px rgba(6, 31, 41, 0.1) !important;
+  transform: translateY(-2px) !important;
+}
+
+.landing-page .listing-info,
+.landing-page .listing-info h3 {
+  color: var(--ld-navy) !important;
+}
+
+.landing-page .listing-meta,
+.landing-page .listing-footer {
+  color: #5c6b70 !important;
+}
+
+.landing-page .listing-footer {
+  border-top-color: #eceadf !important;
+}
+
+.landing-page .listing-price {
+  color: var(--ld-navy) !important;
+  font-size: 14px;
+}
+
+.landing-page .listings-grid .listing-thumb,
+.landing-page .listings-grid .listing-thumb-placeholder {
+  background: #eceadf !important;
+  color: #5c6b70;
+}
+
+.landing-page .skeleton-thumb,
+.landing-page .skeleton-line {
+  background: linear-gradient(90deg, #eceadf 25%, #f5f4ed 50%, #eceadf 75%);
+  background-size: 200% 100%;
+}
+
+.landing-page .carousel-empty {
+  color: #5c6b70;
+  border-color: #d9d5c6;
+  background: #ffffff;
+}
+
+.landing-page .empty-icon,
+.landing-page .empty-icon::after {
+  border-color: var(--ld-navy);
+}
+
+.landing-page .listings-message {
+  color: #9d3d36;
+}
+
+.landing-page .clear-filters {
+  background: #ffffff !important;
+  color: var(--ld-navy) !important;
+  border: 1px solid var(--ld-navy) !important;
+}
+
+.landing-page .how-card {
+  background: #ffffff;
+  border-color: #e2ded0;
+  box-shadow: 0 1px 2px rgba(6, 31, 41, 0.04);
+}
+
+.landing-page .how-card ol {
+  color: #3d4f55;
+}
+
+.landing-page .landing-footer {
+  margin-top: 8px;
+}
+
+/* Hero filters: two even rows (Barangay, Type, Sort / Min, Max, Apply) with
+   equal control heights, so nothing is truncated in the half-width hero. */
+.landing-page .hero-filters {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: 12px;
+}
+
+.landing-page .hero-filters > :nth-child(1) { order: 1; }
+.landing-page .hero-filters > :nth-child(2) { order: 2; }
+.landing-page .hero-filters > :nth-child(5) { order: 3; }
+.landing-page .hero-filters > :nth-child(3) { order: 4; }
+.landing-page .hero-filters > :nth-child(4) { order: 5; }
+.landing-page .hero-filters > :nth-child(6) { order: 6; }
+
+.landing-page .hero-filters > label {
+  min-width: 0;
+}
+
+.landing-page .hero-filters input,
+.landing-page .hero-filters select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 44px !important;
+  min-height: 44px;
+  padding: 0 12px !important;
+  font-size: 14px !important;
+  font-weight: 500 !important;
+  line-height: normal !important;
+  text-overflow: ellipsis;
+}
+
+.landing-page .hero-filters input::placeholder {
+  color: rgba(245, 244, 237, 0.5);
+}
+
+.landing-page .filter-apply {
+  height: 44px;
+  min-height: 44px;
+  padding: 0 20px !important;
+  white-space: nowrap;
+}
+
+/* Grouped price pins (several places close together). */
+.landing-page .price-pin.cluster {
+  background: var(--ld-navy) !important;
+  color: var(--ld-lime) !important;
+  border-color: var(--ld-lime) !important;
+  box-shadow: 0 4px 12px rgba(6, 31, 41, 0.35);
+  cursor: pointer;
+}
+
+.landing-page .price-marker-wrapper {
+  display: flex !important;
+  justify-content: center;
+  align-items: center;
+  overflow: visible;
+}
+
+.landing-page .price-marker-wrapper .price-pin {
+  flex-shrink: 0;
+}
+
+.landing-page .price-pin {
+  box-shadow: 0 2px 8px rgba(6, 31, 41, 0.25);
+  transition: transform 0.12s ease;
+}
+
+.landing-page .price-pin:hover {
+  transform: scale(1.06);
+}
+
+.landing-page .price-cluster-popup .leaflet-popup-content {
+  margin: 8px;
+  min-width: 220px;
+}
+
+.landing-page .price-cluster-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.landing-page .price-cluster-list button {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ld-navy);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.landing-page .price-cluster-list button:hover,
+.landing-page .price-cluster-list button:focus-visible {
+  background: #eef8e3;
+}
+
+@media (max-width: 640px) {
+  .landing-page .filter-apply {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 640px) {
+  .landing-page .hero-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* The map fills its card (no grey strip under the tiles). */
+.landing-page .hero-map .leaflet-container {
+  height: 100% !important;
+  min-height: 380px;
+}
+
+/* Padding and border sit inside the search box's width. */
+.landing-page .hero-search {
+  box-sizing: border-box;
+  width: 100%;
+}
