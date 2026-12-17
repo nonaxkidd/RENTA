@@ -169,6 +169,14 @@ export async function getListings(req: Request, res: Response) {
       };
     }
     if (type && type !== "All types") filter.type = type;
+    const barangayQuery = typeof req.query.barangay === "string" ? req.query.barangay.trim() : "";
+    if (barangayQuery) {
+      const barangay = canonicalBarangay(barangayQuery);
+      if (!barangay) {
+        return res.status(400).json({ message: "Choose a barangay in Calapan City." });
+      }
+      filter.barangay = barangay;
+    }
     if (capacity != null) filter.capacity = { $gte: capacity };
     const [listings, total] = await Promise.all([
       Listing.find(filter).select("-reviewNote").sort(sort).skip((page - 1) * limit).limit(limit),

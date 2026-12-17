@@ -42,11 +42,11 @@ async function login(email: string) {
   return response.body.token as string;
 }
 
-async function listingFor(ownerToken: string, title: string, price: number) {
+async function listingFor(ownerToken: string, title: string, price: number, barangay = "Ilaya") {
   const created = await request(app).post("/api/v1/listings").set("Authorization", `Bearer ${ownerToken}`).send({
     title,
     type: "Private room",
-    barangay: "Ilaya",
+    barangay,
     price,
     description: "Test listing for the suite.",
     capacity: 2,
@@ -405,6 +405,39 @@ describe("RENTA API", () => {
       .send({ intendedMoveIn: moveIn, requestedMoveOut: new Date(new Date(moveIn).getTime() + 180 * 24 * 60 * 60 * 1000).toISOString(), occupants: 1 });
     expect(reserveUnverified.status).toBe(409);
     expect(reservePending.status).toBe(409);
+  });
+
+  it("filters public listings by exact barangay", async () => {
+    const owner = await makeUser("brgy.owner@gmail.com", "owner", "09170001230");
+    const admin = await makeUser("brgy.admin@renta.local", "admin", "09170001231");
+    const ownerToken = await login(owner.email);
+    const adminToken = await login(admin.email);
+    const ilayaId = await listingFor(ownerToken, "Ilaya filter room", 2100, "Ilaya");
+    const camilmilId = await listingFor(ownerToken, "Camilmil filter room", 2200, "Camilmil");
+    await request(app).patch(`/api/v1/admin/listings/${ilayaId}/review`).set("Authorization", `Bearer ${adminToken}`).send({ decision: "approve" });
+    await request(app).patch(`/api/v1/admin/listings/${camilmilId}/review`).set("Authorization", `Bearer ${adminToken}`).send({ decision: "approve" });
+
+    const ilaya = await request(app).get("/api/v1/listings?barangay=ilaya&limit=50");
+    expect(ilaya.status).toBe(200);
+    expect(ilaya.body).toMatchObject({ page: 1, limit: 50 });
+    const ilayaIds = (ilaya.body.listings as { _id: string; barangay: string }[]).map((item) => item._id);
+    expect(ilayaIds).toContain(ilayaId);
+    expect(ilayaIds).not.toContain(camilmilId);
+    expect((ilaya.body.listings as { barangay: string }[]).every((item) => item.barangay === "Ilaya")).toBe(true);
+
+    const camilmil = await request(app).get("/api/v1/listings?barangay=Camilmil&limit=50");
+    const camilmilIds = (camilmil.body.listings as { _id: string }[]).map((item) => item._id);
+    expect(camilmilIds).toContain(camilmilId);
+    expect(camilmilIds).not.toContain(ilayaId);
+
+    const invalid = await request(app).get("/api/v1/listings?barangay=NotABarangay");
+    expect(invalid.status).toBe(400);
+
+    const ignored = await request(app).get("/api/v1/listings?barangay=&limit=50");
+    expect(ignored.status).toBe(200);
+    const ignoredIds = (ignored.body.listings as { _id: string }[]).map((item) => item._id);
+    expect(ignoredIds).toContain(ilayaId);
+    expect(ignoredIds).toContain(camilmilId);
   });
 
   it("charges the snapshotted down payment after the owner raises or lowers the price", async () => {
