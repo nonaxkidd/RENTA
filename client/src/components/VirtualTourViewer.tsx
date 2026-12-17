@@ -3,6 +3,7 @@ import "pannellum/build/pannellum.css";
 import "pannellum/build/pannellum.js";
 import "./VirtualTourViewer.css";
 import { sceneKey, type TourHotspotView, type TourSceneView } from "./tourShots";
+import { mediaUrl } from "../lib/media";
 
 type PannellumViewer = {
   destroy: () => void;
@@ -25,7 +26,7 @@ function VirtualTourViewer({ scenes, hotspots }: { scenes: TourSceneView[]; hots
       const id = sceneKey(scene.roomName, index);
       sceneList[id] = {
         type: "equirectangular",
-        panorama: scene.panoramaUrl,
+        panorama: mediaUrl(scene.panoramaUrl) ?? scene.panoramaUrl,
         autoLoad: true,
         yaw: scene.initialYaw,
         pitch: scene.initialPitch,

@@ -15,6 +15,7 @@ import "./owner/ownerCalapan.css";
 import "./dashboardPolish.css";
 import { StatusBadge } from "../components/ui/Badge";
 import { OwnerCardSkeletons, OwnerEmptyState, OwnerNextSteps, type NextStep } from "./owner/OwnerViewParts";
+import { mediaUrl } from "../lib/media";
 
 interface RentaUser {
   firstName?: string;
@@ -703,7 +704,7 @@ function OwnerDashboard() {
                 <div className="odash-listing-card" key={listing._id}>
                   <div
                     className="odash-listing-thumb"
-                    style={listing.imageUrl ? { backgroundImage: `url(${listing.imageUrl})` } : undefined}
+                    style={mediaUrl(listing.imageUrl) ? { backgroundImage: `url("${mediaUrl(listing.imageUrl)}")` } : undefined}
                   >
                     {!listing.imageUrl && <span className="onx-no-photo">No photo yet</span>}
                     <span className={listing.verified ? "odash-badge verified" : listing.reviewNote ? "odash-badge rejected" : "odash-badge pending"}>

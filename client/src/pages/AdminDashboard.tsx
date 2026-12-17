@@ -13,6 +13,7 @@ import { contactFieldError } from "../utils/contact";
 import "./AdminDashboard.css";
 import "./admin/adminCalapan.css";
 import "./dashboardPolish.css";
+import { mediaUrl } from "../lib/media";
 
 interface RentaUser {
   id?: string;
@@ -951,8 +952,8 @@ function AdminDashboard() {
                     <div
                       className="adash-thumb"
                       style={
-                        safeHref(listing.imageUrl)
-                          ? { backgroundImage: `url("${encodeURI(listing.imageUrl as string)}")` }
+                        safeHref(mediaUrl(listing.imageUrl))
+                          ? { backgroundImage: `url("${encodeURI(mediaUrl(listing.imageUrl) as string)}")` }
                           : undefined
                       }
                     />

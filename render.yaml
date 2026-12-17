@@ -1,0 +1,55 @@
+# Render Blueprint for the RENTA API. In Render: New > Blueprint, pick this repository.
+# Values marked "sync: false" are asked for once when the Blueprint is created; never put them in git.
+# DEPLOY.md explains each one.
+services:
+  - type: web
+    name: renta-api
+    runtime: docker
+    dockerContext: ./server
+    dockerfilePath: ./server/Dockerfile
+    # "free" sleeps after 15 idle minutes, has 512 MB of memory (tight for panorama stitching) and
+    # blocks outgoing mail ports, so sign-up codes cannot be emailed. Use "starter" for real users.
+    plan: starter
+    region: singapore
+    healthCheckPath: /api/v1/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # Render puts one proxy in front of the app; needed for https links and per-user rate limits.
+      - key: TRUST_PROXY
+        value: "1"
+      # Render's disk is wiped on every deploy, so uploads live in MongoDB (GridFS).
+      - key: FILE_STORAGE
+        value: mongo
+      - key: PAYMENT_PROVIDER
+        value: paymongo
+      - key: OTP_LOG_CODE
+        value: "false"
+
+      - key: MONGODB_URI
+        sync: false
+      - key: CLIENT_ORIGIN
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      # Must be the same value used when seeding from your computer, or seeded documents cannot be opened.
+      - key: DOCUMENT_ENCRYPTION_KEY
+        sync: false
+
+      - key: GMAIL_USER
+        sync: false
+      - key: GMAIL_APP_PASSWORD
+        sync: false
+
+      - key: PAYMONGO_SECRET_KEY
+        sync: false
+      - key: PAYMONGO_WEBHOOK_SECRET
+        sync: false
+
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: VAPID_SUBJECT
+        sync: false

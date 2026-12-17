@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { Viewer } from "@photo-sphere-viewer/core";
 import "@photo-sphere-viewer/core/index.css";
 import type { RoomPanorama } from "./panoramaRooms";
+import { mediaUrl } from "../lib/media";
 
 function panoramaSrc(url: string) {
-  const join = url.includes("?") ? "&" : "?";
-  return `${url}${join}psv=${Math.random().toString(36).slice(2)}`;
+  const src = mediaUrl(url) ?? url;
+  const join = src.includes("?") ? "&" : "?";
+  return `${src}${join}psv=${Math.random().toString(36).slice(2)}`;
 }
 
 function RoomTour({ rooms }: { rooms: RoomPanorama[] }) {

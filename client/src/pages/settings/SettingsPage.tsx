@@ -11,6 +11,7 @@ import { subscribePush, unsubscribePush, pushReasonKey } from "../../pwa/pushCli
 import api from "../../services/api";
 import { usePlatform } from "../../lib/platform";
 import "./settings.css";
+import { mediaUrl } from "../../lib/media";
 
 export type SettingsSectionId =
   | "account" | "ownerProfile" | "appearance" | "language" | "location"
@@ -299,7 +300,7 @@ export default function SettingsPage({ role, section, onSectionChange, onNavigat
               <h3 className="rset-subtitle">{t("settings.profileInfo")}</h3>
               <p className="rset-hint">{t("settings.profileInfoHint")}</p>
               <div className="rset-profile-avatar">
-                {currentUser?.avatarUrl ? <img src={currentUser.avatarUrl} alt="Current profile" /> : <span>{(currentUser?.firstName?.[0] ?? "R").toUpperCase()}</span>}
+                {currentUser?.avatarUrl ? <img src={mediaUrl(currentUser.avatarUrl)} alt="Current profile" /> : <span>{(currentUser?.firstName?.[0] ?? "R").toUpperCase()}</span>}
                 <label className="sw-field"><span className="sw-field__label">Profile photo</span><input className="sw-input" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => { const file = event.target.files?.[0] ?? null; if (file && file.size > 2 * 1024 * 1024) { setNotice("Profile photos must be 2 MB or smaller."); event.target.value = ""; setAvatarFile(null); return; } setAvatarFile(file); }} /></label>
               </div>
               <div className="rset-profile-grid">

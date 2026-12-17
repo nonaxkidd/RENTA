@@ -188,7 +188,7 @@ Superadmin
 
 ## Deploy
 
-[DEPLOY.md](DEPLOY.md) covers Vercel: both projects, every environment variable, MongoDB Atlas network access, and creating the first super admin against Atlas from a laptop.
+[DEPLOY.md](DEPLOY.md) covers the API on Render (`render.yaml`, `server/Dockerfile`), the website on Vercel or Cloudflare Pages (`client/vercel.json`, `client/public/_headers`), MongoDB Atlas, every environment variable, and creating the first super admin against Atlas from a laptop.
 
 ## Troubleshooting
 

@@ -1,0 +1,11 @@
+node_modules
+dist
+storage
+assets
+.env
+.env.*
+!.env.example
+coverage
+scripts/__pycache__
+src/tests
+**/*.test.ts

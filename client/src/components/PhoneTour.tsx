@@ -4,6 +4,7 @@ import { useI18n } from "../i18n/I18nProvider";
 import { apiErrorMessage } from "../lib/apiError";
 import type { TourHotspotView, TourSceneView, VirtualTourView } from "./tourShots";
 import "./PhoneTour.css";
+import { mediaUrl } from "../lib/media";
 
 const TourCapture = lazy(() => import("./TourCapture"));
 const VirtualTourViewer = lazy(() => import("./VirtualTourViewer"));
@@ -194,7 +195,7 @@ function PhoneTour({ listingId, title, onClose, onUploadPanorama }: PhoneTourPro
           <div className="phone-tour-rooms">
             {scenes.map((scene) => (
               <article key={scene.roomName}>
-                <img src={scene.thumbnailUrl} alt="" />
+                <img src={mediaUrl(scene.thumbnailUrl)} alt="" />
                 <div>
                   <strong>{scene.roomName}</strong>
                   <label>{t("owner.tour.yaw")} <input type="number" value={scene.initialYaw} onChange={(event) => setScenes((current) => current.map((item) => item.roomName === scene.roomName ? { ...item, initialYaw: Number(event.target.value) } : item))} /></label>
