@@ -4,6 +4,10 @@ export function isValidEmail(value: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim().toLowerCase());
 }
 
+export function isGmail(value: string) {
+  return /^[^\s@]+@gmail\.com$/.test(value.trim().toLowerCase());
+}
+
 export function isPhMobile(value: string) {
   return PHONE_PATTERN.test(value.trim());
 }

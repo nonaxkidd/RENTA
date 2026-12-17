@@ -12,6 +12,7 @@ import { User } from "../models/User";
 import { VirtualTour } from "../models/VirtualTour";
 import { Payment } from "../models/Payment";
 import { Listing } from "../models/Listing";
+import { AuditLog } from "../models/AuditLog";
 
 let mongo: MongoMemoryServer;
 let app: Express;
@@ -99,6 +100,40 @@ describe("RENTA API", () => {
     expect(verified.body.token).toBeTruthy();
   });
 
+  it("resets a password with email, a 6-digit code, then a new password", async () => {
+    const email = "reset.tenant@gmail.com";
+    await makeUser(email, "tenant", "09170001240");
+    const lines: string[] = [];
+    const original = console.log;
+    console.log = (...args: unknown[]) => {
+      lines.push(args.map(String).join(" "));
+    };
+    const forgot = await request(app).post("/api/v1/auth/forgot-password").send({ email });
+    const unknown = await request(app).post("/api/v1/auth/forgot-password").send({ email: "nobody.reset@gmail.com" });
+    console.log = original;
+    expect(forgot.status).toBe(200);
+    expect(unknown.status).toBe(200);
+    expect(unknown.body.message).toBe(forgot.body.message);
+    const code = lines.join("\n").match(/OTP for reset\.tenant@gmail\.com: (\d{6})/)?.[1];
+    expect(code).toMatch(/^\d{6}$/);
+
+    const verified = await request(app).post("/api/v1/auth/verify-reset-code").send({ email, code });
+    expect(verified.status).toBe(200);
+    expect(verified.body.resetToken).toBeTruthy();
+
+    const reset = await request(app).post("/api/v1/auth/reset-password").send({
+      resetToken: verified.body.resetToken,
+      password: "ResetPass1234!",
+    });
+    expect(reset.status).toBe(200);
+
+    const oldLogin = await request(app).post("/api/v1/auth/login").send({ email, password });
+    expect(oldLogin.status).toBe(401);
+    const newLogin = await request(app).post("/api/v1/auth/login").send({ email, password: "ResetPass1234!" });
+    expect(newLogin.status).toBe(200);
+    expect(newLogin.body.token).toBeTruthy();
+  });
+
   it("saves account profile and status changes together only after the edit is submitted", async () => {
     const tenant = await makeUser("staged.tenant@gmail.com", "tenant", "09170001120");
     const admin = await makeUser("staged.admin@renta.local", "admin", "09170001121");
@@ -162,7 +197,7 @@ describe("RENTA API", () => {
     const token = await login(tenant.email);
     const initial = await request(app).get("/api/v1/me/preferences").set("Authorization", `Bearer ${token}`);
     expect(initial.status).toBe(200);
-    expect(initial.body.preferences.theme).toBe("system");
+    expect(initial.body.preferences.theme).toBe("light");
 
     const saved = await request(app).patch("/api/v1/me/preferences").set("Authorization", `Bearer ${token}`).send({
       theme: "dark",
@@ -423,11 +458,11 @@ describe("RENTA API", () => {
     await request(app).post(`/api/v1/payments/mock/${paymentId}/pay`).set("Authorization", `Bearer ${tenantToken}`);
 
     const removed = await request(app).delete(`/api/v1/listings/${listingId}`).set("Authorization", `Bearer ${ownerToken}`);
-    expect(removed.status).toBe(409);
+    expect(removed.status).toBe(200);
     const stored = await Listing.findById(listingId);
-    expect(stored?.archivedAt ?? null).toBeNull();
+    expect(stored?.archivedAt ?? null).not.toBeNull();
     const payment = await Payment.findById(paymentId);
-    expect(payment?.status).toBe("paid");
+    expect(payment?.status).toBe("needs_refund");
   });
 
   it("stops a normal admin from deactivating a superadmin", async () => {
@@ -473,7 +508,7 @@ describe("RENTA API", () => {
     const detail = fs.readFileSync(path.resolve(__dirname, "../../../client/src/pages/ListingDetail.tsx"), "utf8");
     expect(detail).toContain("hasRoomTour(listing.panoramas) && (");
     expect(detail).toContain("Inside the room");
-    expect(detail).toContain("hasVirtualTour(virtualTour) && (");
+    expect(detail).toContain("publishedTour && (");
     expect(detail).toContain("Take Virtual Tour");
 
     const kept = await request(app).put(`/api/v1/listings/${listingId}`).set("Authorization", `Bearer ${ownerToken}`).send({
@@ -577,6 +612,10 @@ it("limits admin audit logs to the admin's own activity", async () => {
 
   const adminToken = await login(admin.email);
   const superToken = await login(superadmin.email);
+  await AuditLog.create([
+    { actorId: admin._id, actorName: "Audit Admin", action: "Reviewed listing", targetType: "listing", targetId: admin._id, targetLabel: "Audit room" },
+    { actorId: otherAdmin._id, actorName: "Other Admin", action: "Reviewed listing", targetType: "listing", targetId: otherAdmin._id, targetLabel: "Other room" },
+  ]);
 
   const adminResponse = await request(app)
     .get("/api/v1/admin/audit")

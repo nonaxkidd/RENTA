@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
 import { z } from "zod";
 
 import { SESSION_ID_PATTERN } from "../models/Session";
@@ -23,6 +24,7 @@ import {
   presentSession,
   revokeAllSessions,
   revokeSession,
+  jwtSecret,
   signSessionToken,
   type SessionUser,
 } from "../services/sessions";
@@ -343,19 +345,73 @@ export async function forgotPassword(req: Request, res: Response) {
   }
 }
 
-export async function resetPassword(req: Request, res: Response) {
+export async function verifyResetCode(req: Request, res: Response) {
   try {
     const result = z.object({
       email: z.string().trim().toLowerCase().email("Enter a valid email address."),
       code: z.string().regex(/^\d{6}$/, "Enter the 6-digit code."),
-      password: z.string().min(8, "Password must be at least 8 characters.").max(MAX_PASSWORD_LENGTH),
     }).safeParse(req.body);
 
     if (!result.success) {
       return res.status(400).json({ message: result.error.issues[0]?.message ?? "Invalid reset request." });
     }
 
-    const { email, code, password } = result.data;
+    const { email, code } = result.data;
+    const outcome = await verifyEmailOtp(email, code, "reset", { consume: false });
+    if (outcome !== "ok") {
+      return res.status(400).json({ message: "That code is incorrect or has expired." });
+    }
+
+    const resetToken = jwt.sign({ purpose: "password_reset", email, code }, jwtSecret(), { expiresIn: "10m" });
+    return res.json({ resetToken, message: "Code confirmed. Choose a new password." });
+  } catch (error) {
+    console.error("Verify reset code error:", error);
+    return res.status(500).json({ message: "Server error" });
+  }
+}
+
+function resetCredentialsFromBody(body: unknown): { email: string; code: string; password: string } | { error: string } {
+  const withToken = z.object({
+    resetToken: z.string().min(1),
+    password: z.string().min(8, "Password must be at least 8 characters.").max(MAX_PASSWORD_LENGTH),
+  }).safeParse(body);
+
+  if (withToken.success) {
+    try {
+      const payload = jwt.verify(withToken.data.resetToken, jwtSecret()) as {
+        purpose?: string;
+        email?: string;
+        code?: string;
+      };
+      if (payload.purpose !== "password_reset" || typeof payload.email !== "string" || typeof payload.code !== "string") {
+        return { error: "That reset step expired. Request a new code." };
+      }
+      return { email: payload.email, code: payload.code, password: withToken.data.password };
+    } catch {
+      return { error: "That reset step expired. Request a new code." };
+    }
+  }
+
+  const withCode = z.object({
+    email: z.string().trim().toLowerCase().email("Enter a valid email address."),
+    code: z.string().regex(/^\d{6}$/, "Enter the 6-digit code."),
+    password: z.string().min(8, "Password must be at least 8 characters.").max(MAX_PASSWORD_LENGTH),
+  }).safeParse(body);
+
+  if (!withCode.success) {
+    return { error: withCode.error.issues[0]?.message ?? "Invalid reset request." };
+  }
+  return withCode.data;
+}
+
+export async function resetPassword(req: Request, res: Response) {
+  try {
+    const parsed = resetCredentialsFromBody(req.body);
+    if ("error" in parsed) {
+      return res.status(400).json({ message: parsed.error });
+    }
+
+    const { email, code, password } = parsed;
 
     // The tenant/owner minimum applies to everyone before the code is checked (reveals nothing
     // about the account); the stricter admin minimum only once the code proved mailbox access.

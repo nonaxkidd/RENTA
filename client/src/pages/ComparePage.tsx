@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import ListingImage from "../components/ListingImage";
+import { hasVirtualTour } from "../components/tourShots";
+import type { VirtualTourView } from "../components/tourShots";
 import api from "../services/api";
 import "./ComparePage.css";
 
@@ -19,6 +21,10 @@ interface CompareListing {
   houseRules: string[];
   ownerName: string;
   imageUrl?: string;
+}
+
+function hasPublishedTour(tour: VirtualTourView | null | undefined) {
+  return tour?.status === "published" && hasVirtualTour(tour);
 }
 
 function normalize(value: string) {
@@ -60,6 +66,7 @@ function ComparePage() {
   const idB = params.get("b");
 
   const [listings, setListings] = useState<[CompareListing | null, CompareListing | null] | null>(null);
+  const [tours, setTours] = useState<[boolean, boolean]>([false, false]);
   const [notes, setNotes] = useState<[string, string]>(["", ""]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -67,6 +74,7 @@ function ComparePage() {
   useEffect(() => {
     if (!idA || !idB || idA === idB) {
       setError("Pick two different listings to compare.");
+      setListings(null);
       setLoading(false);
       return;
     }
@@ -76,12 +84,21 @@ function ComparePage() {
     setError("");
 
     Promise.all([
-      api.get(`/listings/${idA}`).then((response) => ({ listing: response.data.listing as CompareListing, note: "" })).catch(() => ({ listing: null, note: "This listing was removed." })),
-      api.get(`/listings/${idB}`).then((response) => ({ listing: response.data.listing as CompareListing, note: "" })).catch(() => ({ listing: null, note: "This listing was removed." })),
+      api.get(`/listings/${idA}`).then((response) => ({
+        listing: response.data.listing as CompareListing,
+        tour: hasPublishedTour(response.data.virtualTour),
+        note: "",
+      })).catch(() => ({ listing: null, tour: false, note: "This listing was removed." })),
+      api.get(`/listings/${idB}`).then((response) => ({
+        listing: response.data.listing as CompareListing,
+        tour: hasPublishedTour(response.data.virtualTour),
+        note: "",
+      })).catch(() => ({ listing: null, tour: false, note: "This listing was removed." })),
     ])
       .then(([first, second]) => {
         if (cancelled) return;
         setListings([first.listing, second.listing]);
+        setTours([first.tour, second.tour]);
         setNotes([
           first.note || (first.listing && !first.listing.available ? "This listing is no longer available." : ""),
           second.note || (second.listing && !second.listing.available ? "This listing is no longer available." : ""),
@@ -125,7 +142,9 @@ function ComparePage() {
       <div className="cmpg-page">
         {nav}
         <div className="cmpg-center">
+          <div className="cmpg-empty-icon" aria-hidden="true" />
           <p className="cmpg-error">{error || "Something went wrong."}</p>
+          <p className="cmpg-empty-text">Save two listings from Discover, then open compare from the bar at the bottom.</p>
           <button className="cmpg-primary" onClick={() => navigate("/tenant")}>
             Choose listings
           </button>
@@ -307,6 +326,12 @@ function ComparePage() {
                   </ul>
                 )}
               </Cell>
+            ))}
+          </Row>
+
+          <Row label="Inside the room">
+            {pair.map((l, index) => (
+              <Cell key={l._id}>{tours[index] ? "Published 360° tour" : "None published"}</Cell>
             ))}
           </Row>
 
