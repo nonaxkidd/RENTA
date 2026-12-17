@@ -11,6 +11,7 @@ import { useNotificationFeed } from "../components/useNotificationFeed";
 import PhoneTour from "../components/PhoneTour";
 import ConfirmDialog from "../components/ConfirmDialog";
 import "./OwnerDashboard.css";
+import "./owner/ownerCalapan.css";
 import { StatusBadge } from "../components/ui/Badge";
 import { OwnerCardSkeletons, OwnerEmptyState, OwnerNextSteps, type NextStep } from "./owner/OwnerViewParts";
 
