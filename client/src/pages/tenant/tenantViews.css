@@ -1,0 +1,368 @@
+/* Tenant view pieces. Scoped to the tenant shell (.yt-shell) and the mock payment page (.pay-page);
+   colours come from the existing --sw-* tokens so they follow the tenant shell and dark mode. */
+
+/* Listing card — same structure as the landing card */
+
+.yt-shell .tnv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 20px;
+}
+
+.yt-shell .tnv-card {
+  display: flex;
+  flex-direction: column;
+  background: var(--sw-surface);
+  border: 1px solid var(--sw-line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.yt-shell .tnv-card-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.yt-shell .tnv-card-link:focus-visible {
+  outline: 2px solid var(--sw-focus);
+  outline-offset: -2px;
+}
+
+.yt-shell .tnv-card-photo {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: var(--sw-soft);
+}
+
+.yt-shell .tnv-card-photo .listing-image,
+.yt-shell .tnv-card-photo .listing-image-fallback {
+  position: absolute;
+  inset: 0;
+}
+
+.yt-shell .tnv-card-photo .listing-image-fallback {
+  background: var(--sw-soft);
+  color: var(--sw-muted);
+}
+
+.yt-shell .tnv-card-verified {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--sw-surface);
+  color: var(--sw-green);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.yt-shell .tnv-card-body {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px 12px;
+}
+
+.yt-shell .tnv-card-price {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--sw-ink);
+  letter-spacing: -0.01em;
+}
+
+.yt-shell .tnv-card-price span {
+  margin-left: 2px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sw-muted);
+}
+
+.yt-shell .tnv-card-meta {
+  margin: 0;
+  font-size: 13px;
+  color: var(--sw-muted);
+}
+
+.yt-shell .tnv-card-title {
+  margin: 2px 0 0;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.3;
+  color: var(--sw-ink);
+}
+
+.yt-shell .tnv-card-foot,
+.yt-shell .tnv-card-note {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--sw-muted);
+}
+
+.yt-shell .tnv-card-compare {
+  margin-top: auto;
+  padding: 0 16px 14px;
+}
+
+/* Photo-shaped skeletons */
+
+.yt-shell .tnv-skeleton {
+  border: 1px solid var(--sw-line);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--sw-surface);
+  padding-bottom: 14px;
+}
+
+.yt-shell .tnv-skeleton-photo,
+.yt-shell .tnv-skeleton-line {
+  background: linear-gradient(90deg, var(--sw-soft) 25%, var(--sw-surface-2) 50%, var(--sw-soft) 75%);
+  background-size: 200% 100%;
+  animation: tnv-shimmer 1.2s ease-in-out infinite;
+}
+
+.yt-shell .tnv-skeleton-photo {
+  aspect-ratio: 16 / 10;
+}
+
+.yt-shell .tnv-skeleton-line {
+  height: 12px;
+  width: 60%;
+  margin: 12px 16px 0;
+  border-radius: 6px;
+}
+
+.yt-shell .tnv-skeleton-line.wide { width: 40%; height: 18px; }
+.yt-shell .tnv-skeleton-line.narrow { width: 35%; }
+
+@keyframes tnv-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yt-shell .tnv-skeleton-photo,
+  .yt-shell .tnv-skeleton-line { animation: none; }
+}
+
+/* Empty states */
+
+.yt-shell .tnv-empty {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 40px 20px;
+  border: 1px dashed var(--sw-line-strong);
+  border-radius: 12px;
+  background: var(--sw-surface);
+  text-align: center;
+}
+
+.yt-shell .tnv-empty-icon {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--sw-green-soft);
+  color: var(--sw-green);
+}
+
+.yt-shell .tnv-empty-icon svg { width: 22px; height: 22px; }
+
+.yt-shell .tnv-empty p {
+  margin: 0;
+  max-width: 380px;
+  color: var(--sw-ink-2);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.yt-shell .tnv-button,
+.pay-page .tnv-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 8px 16px;
+  border: 1px solid var(--sw-green-fill);
+  border-radius: 10px;
+  background: var(--sw-green-fill);
+  color: var(--sw-on-accent);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.yt-shell .tnv-button:hover,
+.pay-page .tnv-button:hover {
+  background: var(--sw-green-fill-hover);
+}
+
+.yt-shell .tnv-button.secondary,
+.pay-page .tnv-button.secondary {
+  background: transparent;
+  color: var(--sw-ink);
+  border-color: var(--sw-line-strong);
+}
+
+.yt-shell .tnv-button:disabled,
+.pay-page .tnv-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Summary strip */
+
+.yt-shell .tnv-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin: 0 0 28px;
+}
+
+.yt-shell .tnv-summary-item {
+  display: grid;
+  gap: 2px;
+  padding: 14px 16px;
+  border: 1px solid var(--sw-line);
+  border-radius: 12px;
+  background: var(--sw-surface);
+  color: var(--sw-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.yt-shell .tnv-summary-item:hover {
+  border-color: var(--sw-green);
+}
+
+.yt-shell .tnv-summary-label {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--sw-muted);
+}
+
+.yt-shell .tnv-summary-item strong {
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.yt-shell .tnv-summary-detail {
+  font-size: 12px;
+  color: var(--sw-ink-2);
+}
+
+/* Reservations and payments */
+
+.yt-shell .tnv-section-title {
+  margin: 28px 0 12px;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--sw-ink);
+}
+
+.yt-shell .tnv-res-list {
+  display: grid;
+  gap: 12px;
+}
+
+.yt-shell .tnv-res {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 14px;
+  padding: 12px;
+  border: 1px solid var(--sw-line);
+  border-radius: 12px;
+  background: var(--sw-surface);
+}
+
+.yt-shell .tnv-res-photo {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--sw-soft);
+}
+
+.yt-shell .tnv-res-photo .listing-image,
+.yt-shell .tnv-res-photo .listing-image-fallback {
+  position: absolute;
+  inset: 0;
+  font-size: 11px;
+  text-align: center;
+}
+
+.yt-shell .tnv-res-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.yt-shell .tnv-res-head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--sw-ink);
+}
+
+.yt-shell .tnv-res-meta {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--sw-muted);
+}
+
+.yt-shell .tnv-res-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.yt-shell .tnv-notice {
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--sw-danger-line);
+  background: var(--sw-danger-soft);
+  color: var(--sw-danger);
+  font-size: 14px;
+}
+
+/* Status badges (shared Badge component) */
+
+.yt-shell .renta-badge,
+.pay-page .renta-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--sw-line);
+  background: var(--sw-surface-2);
+  color: var(--sw-ink-2);
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.yt-shell .renta-badge.good,
+.pay-page .renta-badge.good { background: var(--sw-green-soft); border-color: transparent; color: var(--sw-green); }
+.yt-shell .renta-badge.warn,
+.pay-page .renta-badge.warn { background: var(--sw-warn-soft); border-color: var(--sw-warn-line); color: var(--sw-warn); }
+.yt-shell .renta-badge.bad,
+.pay-page .renta-badge.bad { background: var(--sw-danger-soft); border-color: var(--sw-danger-line); color: var(--sw-danger); }
+.yt-shell .renta-badge.info,
+.pay-page .renta-badge.info { background: var(--sw-info-soft); border-color: transparent; color: var(--sw-info); }
+
+@media (max-width: 480px) {
+  .yt-shell .tnv-grid { grid-template-columns: 1fr; }
+  .yt-shell .tnv-res { grid-template-columns: 88px minmax(0, 1fr); gap: 10px; }
+  .yt-shell .tnv-summary { grid-template-columns: 1fr 1fr; }
+}

@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect, useRef } from "react";
 import type { FormEvent } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import SettingsPage, { type SettingsSectionId } from "./settings/SettingsPage";
 import { MapContainer, TileLayer, Marker, Tooltip } from "react-leaflet";
 import { LockToCalapan } from "../components/BarangayPinMap";
@@ -8,12 +8,16 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import api from "../services/api";
 import { apiErrorMessage } from "../lib/apiError";
-import { CompareBar, CompareToggle } from "../components/CompareWidgets";
+import { CompareBar } from "../components/CompareWidgets";
 import { NotificationList } from "../components/NotificationList";
 import { useNotificationFeed } from "../components/useNotificationFeed";
 import type { CompareItem } from "../components/CompareWidgets";
 import "../components/CompareWidgets.css";
 import "./tenantDashboard.css";
+import { StatusBadge } from "../components/ui/Badge";
+import ListingImage from "../components/ListingImage";
+import { TenantCardGrid, TenantCardSkeletons, TenantEmptyState, TenantListingCard, TenantSummaryStrip, type SummaryItem } from "./tenant/TenantViewParts";
+import { peso } from "../utils/money";
 
 interface RentaUser {
   firstName?: string;
@@ -34,6 +38,7 @@ interface ApiListing {
   capacity: number;
   lat: number;
   lng: number;
+  imageUrl?: string;
   panoramaUrl?: string;
   panoramas?: { label: string; url: string }[];
 }
@@ -291,7 +296,8 @@ function TenantDashboard() {
     downPaymentAmount?: number;
     occupants?: number;
     intendedMoveIn?: string;
-    unitId?: { _id?: string; title?: string; barangay?: string; price?: number };
+    paymentDeadlineAt?: string;
+    unitId?: { _id?: string; title?: string; type?: string; barangay?: string; price?: number; imageUrl?: string };
   }>>([]);
   const [reservationMessage, setReservationMessage] = useState("");
   const notifications = useNotificationFeed();
@@ -347,7 +353,8 @@ function TenantDashboard() {
   }, [compareItems]);
 
   useEffect(() => {
-    if (activeView !== "saved" || savedLoaded) return;
+    // Loaded once on mount: the summary strip shows the saved count on Discover.
+    if (savedLoaded) return;
 
     let cancelled = false;
 
@@ -370,7 +377,7 @@ function TenantDashboard() {
     return () => {
       cancelled = true;
     };
-  }, [activeView, savedLoaded]);
+  }, [savedLoaded]);
 
   useEffect(() => {
     if (activeView !== "history" || historyLoaded) return;
@@ -489,119 +496,52 @@ function TenantDashboard() {
     const limitReached = !selected && compareItems.length >= COMPARE_LIMIT;
 
     return (
-      <div className="cmp-card-wrap" key={key}>
-        <Link
-          to={`/listings/${listing._id}`}
-          state={{ from: "/tenant" }}
-          className="bracket-listing-card"
-        >
-          <div className="bracket-listing-thumb">
-            <span className="bracket-tour-badge">{listing.panoramas && listing.panoramas.length > 0 ? "Inside" : "Photos"}</span>
-            {listing.verified && <span className="bracket-verified-tag">Verified</span>}
-          </div>
-          <div className="bracket-listing-info">
-            <div className="bracket-listing-meta">
-              <span>{listing.type} · {listing.barangay}</span>
-              <span className="bracket-listing-price">₱{listing.price.toLocaleString()}/mo</span>
-            </div>
-            <h3>{listing.title}</h3>
-            <div className="bracket-listing-footer">
-              <span>Up to {listing.capacity} {listing.capacity === 1 ? "person" : "people"}</span>
-              <span className="bracket-listing-score">{listing.transparency}%</span>
-            </div>
-            {viewedAt && <p className="bracket-viewed-note">Viewed {formatRelativeTime(viewedAt)}</p>}
-          </div>
-        </Link>
-
-        <CompareToggle
-          selected={selected}
-          disabled={limitReached}
-          onToggle={() => toggleCompare(listing)}
-        />
-      </div>
+      <TenantListingCard
+        key={key}
+        listing={listing}
+        note={viewedAt ? `Viewed ${formatRelativeTime(viewedAt)}` : undefined}
+        compareSelected={selected}
+        compareDisabled={limitReached}
+        onToggleCompare={() => toggleCompare(listing)}
+      />
     );
   }
 
   function renderListingRow(listings: ApiListing[]) {
-    if (realListingsLoading) {
-      return (
-        <div className="bracket-skeleton">
-          {[1, 2, 3].map((item) => (
-            <div className="placeholder-card" key={item}>
-              <div className="placeholder-thumb" />
-              <div className="placeholder-line placeholder-line-wide" />
-              <div className="placeholder-line placeholder-line-narrow" />
-            </div>
-          ))}
-        </div>
-      );
-    }
+    if (realListingsLoading) return <TenantCardSkeletons count={3} />;
 
     if (listings.length === 0) {
-      return <p className="bracket-empty">{realListingsError || "No listings yet."}</p>;
+      return realListingsError
+        ? <p className="tnv-notice" role="alert">{realListingsError}</p>
+        : <p className="bracket-empty">No listings are live right now.</p>;
     }
 
-    return (
-      <div className="bracket-row">
-        {listings.map((listing) => renderCard(listing, listing._id))}
-      </div>
-    );
+    return <TenantCardGrid>{listings.map((listing) => renderCard(listing, listing._id))}</TenantCardGrid>;
   }
 
   function renderSavedView() {
-    if (savedLoading) {
-      return (
-        <div className="bracket-skeleton">
-          {[1, 2, 3].map((item) => (
-            <div className="placeholder-card" key={item}>
-              <div className="placeholder-thumb" />
-              <div className="placeholder-line placeholder-line-wide" />
-              <div className="placeholder-line placeholder-line-narrow" />
-            </div>
-          ))}
-        </div>
-      );
-    }
+    if (savedLoading) return <TenantCardSkeletons count={3} />;
 
-    if (savedError) {
-      return <p className="bracket-empty">{savedError}</p>;
-    }
+    if (savedError) return <p className="tnv-notice" role="alert">{savedError}</p>;
 
     if (savedListings.length === 0) {
       return (
-        <div className="empty-state">
-          <div className="empty-icon"><IconHeart /></div>
-          <p className="empty-title">No saved listings yet</p>
-          <p className="empty-text">Tap the heart icon on any listing to save it here.</p>
-        </div>
+        <TenantEmptyState
+          icon={<IconHeart />}
+          text="Save a listing with the heart on its page, and it will wait for you here."
+          actionLabel="Browse listings"
+          onAction={goToDiscover}
+        />
       );
     }
 
-    return (
-      <div className="bracket-row">
-        {savedListings.map((listing) => renderCard(listing, listing._id))}
-      </div>
-    );
+    return <TenantCardGrid>{savedListings.map((listing) => renderCard(listing, listing._id))}</TenantCardGrid>;
   }
 
   function renderHistoryView() {
-    if (historyLoading) {
-      return (
-        <div className="bracket-skeleton">
-          {[1, 2, 3].map((item) => (
-            <div className="placeholder-card" key={item}>
-              <div className="placeholder-thumb" />
-              <div className="placeholder-line placeholder-line-wide" />
-              <div className="placeholder-line placeholder-line-narrow" />
-            </div>
-          ))}
-        </div>
-      );
-    }
+    if (historyLoading) return <TenantCardSkeletons count={3} />;
 
-    if (historyError) {
-      return <p className="bracket-empty">{historyError}</p>;
-    }
+    if (historyError) return <p className="tnv-notice" role="alert">{historyError}</p>;
 
     // Skip entries whose listing no longer exists (e.g. after re-seeding)
     const validEntries = historyEntries.filter(
@@ -610,20 +550,21 @@ function TenantDashboard() {
 
     if (validEntries.length === 0) {
       return (
-        <div className="empty-state">
-          <div className="empty-icon"><IconClock /></div>
-          <p className="empty-title">No viewing history yet</p>
-          <p className="empty-text">Listings you open will show up here so you can find them again.</p>
-        </div>
+        <TenantEmptyState
+          icon={<IconClock />}
+          text="Listings you open will appear here, so you can find them again."
+          actionLabel="Browse listings"
+          onAction={goToDiscover}
+        />
       );
     }
 
     return (
-      <div className="bracket-row">
+      <TenantCardGrid>
         {validEntries.map((entry) =>
           renderCard(entry.listing, `${entry.listing._id}-${entry.viewedAt}`, entry.viewedAt)
         )}
-      </div>
+      </TenantCardGrid>
     );
   }
 
@@ -694,6 +635,66 @@ function TenantDashboard() {
   }
 
   const explorableTypes = TYPE_OPTIONS.filter((t) => t !== "All types");
+
+  async function startCheckout(reservationId: string) {
+    try {
+      const response = await api.post("/payments/checkout", { reservationId }, getAuthHeaders());
+      const checkoutUrl = String(response.data.checkoutUrl || "");
+      const checkout = new URL(checkoutUrl, window.location.origin);
+      if (checkout.pathname.startsWith("/pay/mock/")) {
+        navigate(`${checkout.pathname}${checkout.search}${checkout.hash}`);
+      } else {
+        window.location.assign(checkoutUrl);
+      }
+    } catch (error: unknown) {
+      setReservationMessage(apiErrorMessage(error, "Couldn't start payment."));
+    }
+  }
+
+  function cancelReservation(reservationId: string) {
+    return api.patch(`/reservations/${reservationId}/cancel`, {}, getAuthHeaders()).then(() => setMyReservations((current) => current.map((item) => item._id === reservationId ? { ...item, queueStatus: "cancelled" } : item)));
+  }
+
+  function reservationAmount(reservation: (typeof myReservations)[number]) {
+    return reservation.downPaymentAmount || reservation.unitId?.price || 0;
+  }
+
+  function formatDay(value?: string) {
+    if (!value) return "";
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" });
+  }
+
+  const activeRequests = myReservations.filter((item) => item.queueStatus === "queued" || item.queueStatus === "payment_pending");
+  const paymentsDue = myReservations
+    .filter((item) => item.queueStatus === "payment_pending" && reservationAmount(item) > 0)
+    .sort((a, b) => (a.paymentDeadlineAt ? Date.parse(a.paymentDeadlineAt) : Infinity) - (b.paymentDeadlineAt ? Date.parse(b.paymentDeadlineAt) : Infinity));
+  const nextPayment = paymentsDue[0];
+  const paymentRows = myReservations.filter((item) => (item.queueStatus === "payment_pending" || item.queueStatus === "confirmed") && reservationAmount(item) > 0);
+
+  const summaryItems: SummaryItem[] = [];
+  if (savedLoaded && !savedError && savedListings.length > 0) {
+    summaryItems.push({ key: "saved", label: "Saved listings", value: String(savedListings.length), onOpen: () => goToView("saved") });
+  }
+  if (activeRequests.length > 0) {
+    summaryItems.push({
+      key: "requests",
+      label: "Active requests",
+      value: String(activeRequests.length),
+      detail: activeRequests.length === 1 ? "1 waiting on you or the owner" : `${activeRequests.length} waiting on you or the owner`,
+      onOpen: () => goToView("reservations"),
+    });
+  }
+  if (nextPayment) {
+    const due = formatDay(nextPayment.paymentDeadlineAt);
+    summaryItems.push({
+      key: "payment",
+      label: "Next payment due",
+      value: peso(reservationAmount(nextPayment)),
+      detail: [nextPayment.unitId?.title, due ? `due ${due}` : ""].filter(Boolean).join(" · "),
+      onOpen: () => goToView("reservations"),
+    });
+  }
 
   return (
     <div className="yt-shell">
@@ -863,23 +864,9 @@ function TenantDashboard() {
                       <p className="empty-text">Try a different search term or clear your filters.</p>
                     </div>
                   ) : viewMode === "list" ? (
-                    <div className="results-grid">
-                      {filteredListings.map((listing) => (
-                        <div className="result-card" key={listing._id}>
-                          <div className="result-thumb">
-                            {listing.verified && <span className="verified-badge">Verified</span>}
-                          </div>
-                          <div className="result-info">
-                            <div className="result-meta">
-                              <span>{listing.type} · Brgy. {listing.barangay}</span>
-                              <span className="result-price">₱{listing.price.toLocaleString()}/mo</span>
-                            </div>
-                            <h3>{listing.title}</h3>
-                            <span className="result-capacity">Up to {listing.capacity} {listing.capacity === 1 ? "person" : "people"}</span>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
+                    <TenantCardGrid>
+                      {filteredListings.map((listing) => renderCard(listing, listing._id))}
+                    </TenantCardGrid>
                   ) : (
                     <div className="map-split">
                       <div className="map-list-column">
@@ -919,6 +906,8 @@ function TenantDashboard() {
                     <h1>Welcome back{user.firstName ? `, ${user.firstName}` : ""}.</h1>
                     <p className="dash-subtext">Browse what's live on RENTA right now.</p>
                   </div>
+
+                  <TenantSummaryStrip items={summaryItems} />
 
                   <section className="listing-bracket">
                     <div className="bracket-heading">
@@ -975,70 +964,97 @@ function TenantDashboard() {
               <div className="dash-welcome">
                 <p className="dash-eyebrow">YOUR STAYS</p>
                 <h1>My reservations</h1>
+                <p className="dash-subtext">Requests you have sent, and the down payments that go with them.</p>
               </div>
-              {reservationMessage && <p>{reservationMessage}</p>}
-              {myReservations.length === 0 && <p>No reservations yet.</p>}
-              {myReservations.map((reservation) => {
-                const listing = reservation.unitId;
-                const amount = reservation.downPaymentAmount || listing?.price || 0;
-                return (
-                  <article key={reservation._id} className="yt-reservation-card">
-                    <div className="yt-reservation-heading">
-                      <h3>{listing?.title || "Listing"}</h3>
-                      <span className={`yt-reservation-status status-${reservation.queueStatus}`}>
-                        {reservation.queueStatus.replaceAll("_", " ")}
-                      </span>
-                    </div>
-                    <p className="yt-reservation-location">{listing?.barangay || "Calapan City"}</p>
-                    <div className="yt-reservation-actions">
-                      {reservation.queueStatus === "payment_pending" && (
-                        <button
-                          type="button"
-                          className="yt-reservation-button primary"
-                          onClick={async () => {
-                            try {
-                              const response = await api.post("/payments/checkout", { reservationId: reservation._id }, getAuthHeaders());
-                              const checkoutUrl = String(response.data.checkoutUrl || "");
-                              const checkout = new URL(checkoutUrl, window.location.origin);
-                              if (checkout.pathname.startsWith("/pay/mock/")) {
-                                navigate(`${checkout.pathname}${checkout.search}${checkout.hash}`);
-                              } else {
-                                window.location.assign(checkoutUrl);
-                              }
-                            } catch (error: unknown) {
-                              setReservationMessage(apiErrorMessage(error, "Couldn't start payment."));
-                            }
-                          }}
-                        >
-                          Pay down payment
-                        </button>
-                      )}
-                      {(reservation.queueStatus === "queued" || reservation.queueStatus === "payment_pending") && (
-                        <button
-                          type="button"
-                          className="yt-reservation-button secondary"
-                          onClick={() => api.patch(`/reservations/${reservation._id}/cancel`, {}, getAuthHeaders()).then(() => setMyReservations((current) => current.map((item) => item._id === reservation._id ? { ...item, queueStatus: "cancelled" } : item)))}
-                        >
-                          Cancel
-                        </button>
-                      )}
-                      {reservation.queueStatus === "confirmed" && (
-                        <button type="button" className="yt-reservation-button secondary" onClick={() => printReservationReceipt(reservation, listing, amount, user)}>
-                          Print receipt
-                        </button>
-                      )}
-                    </div>
-                    {reservation.queueStatus === "confirmed" && (
-                      <div className="yt-reservation-receipt">
-                        <p className="yt-reservation-receipt-label">RENTA RECEIPT</p>
-                        <p className="yt-reservation-receipt-title">{listing?.title}</p>
-                        <p>Down payment: <strong>₱{amount.toLocaleString()}</strong></p>
-                        <p>Status: <strong>Confirmed</strong></p>
-                      </div>
-                    )}
-                  </article>
-                );
-              })}
+              {reservationMessage && <p className="tnv-notice" role="alert">{reservationMessage}</p>}
+
+              <h2 className="tnv-section-title">Requests</h2>
+              {myReservations.length === 0 ? (
+                <TenantEmptyState
+                  icon={<IconDoor />}
+                  text="When you request a stay from a listing, you can follow it here."
+                  actionLabel="Find a place"
+                  onAction={goToDiscover}
+                />
+              ) : (
+                <div className="tnv-res-list">
+                  {myReservations.map((reservation) => {
+                    const listing = reservation.unitId;
+                    const amount = reservationAmount(reservation);
+                    const moveIn = formatDay(reservation.intendedMoveIn);
+                    const due = formatDay(reservation.paymentDeadlineAt);
+                    return (
+                      <article key={reservation._id} className="tnv-res">
+                        <div className="tnv-res-photo">
+                          <ListingImage src={listing?.imageUrl} alt={listing?.title || "Listing"} />
+                        </div>
+                        <div>
+                          <div className="tnv-res-head">
+                            <h3>{listing?.title || "Listing"}</h3>
+                            <StatusBadge kind="reservation" status={reservation.queueStatus} />
+                          </div>
+                          <p className="tnv-res-meta">
+                            {[listing?.barangay, listing?.type, moveIn ? `move-in ${moveIn}` : ""].filter(Boolean).join(" · ") || "Calapan City"}
+                          </p>
+                          {reservation.queueStatus === "payment_pending" && amount > 0 && (
+                            <p className="tnv-res-meta">Down payment {peso(amount)}{due ? ` · due ${due}` : ""}</p>
+                          )}
+                          <div className="tnv-res-actions">
+                            {reservation.queueStatus === "payment_pending" && (
+                              <button type="button" className="tnv-button" onClick={() => startCheckout(reservation._id)}>
+                                Pay down payment
+                              </button>
+                            )}
+                            {(reservation.queueStatus === "queued" || reservation.queueStatus === "payment_pending") && (
+                              <button type="button" className="tnv-button secondary" onClick={() => cancelReservation(reservation._id)}>
+                                Cancel
+                              </button>
+                            )}
+                            {reservation.queueStatus === "confirmed" && (
+                              <button type="button" className="tnv-button secondary" onClick={() => printReservationReceipt(reservation, listing, amount, user)}>
+                                Print receipt
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+
+              <h2 className="tnv-section-title">Payments</h2>
+              {paymentRows.length === 0 ? (
+                <TenantEmptyState
+                  icon={<IconLayers />}
+                  text="You pay a down payment only after an owner accepts your request."
+                  actionLabel="Find a place"
+                  onAction={goToDiscover}
+                />
+              ) : (
+                <div className="tnv-res-list">
+                  {paymentRows.map((reservation) => {
+                    const due = formatDay(reservation.paymentDeadlineAt);
+                    return (
+                      <article key={`pay-${reservation._id}`} className="tnv-res">
+                        <div className="tnv-res-photo">
+                          <ListingImage src={reservation.unitId?.imageUrl} alt={reservation.unitId?.title || "Listing"} />
+                        </div>
+                        <div>
+                          <div className="tnv-res-head">
+                            <h3>{peso(reservationAmount(reservation))}</h3>
+                            <StatusBadge kind="payment" status={reservation.queueStatus === "confirmed" ? "paid" : "pending"} />
+                          </div>
+                          <p className="tnv-res-meta">
+                            Down payment · {reservation.unitId?.title || "Listing"}
+                            {reservation.queueStatus === "payment_pending" && due ? ` · due ${due}` : ""}
+                          </p>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
             </>
           )}
 

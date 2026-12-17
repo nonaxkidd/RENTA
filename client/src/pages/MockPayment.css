@@ -1,0 +1,173 @@
+/* /pay/mock/:paymentId — scoped to .pay-page. */
+
+.pay-page {
+  min-height: 100vh;
+  background: var(--sw-paper);
+  color: var(--sw-ink);
+  font-family: var(--sw-font);
+}
+
+.pay-page .pay-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--sw-line);
+  background: var(--sw-surface);
+}
+
+.pay-page .pay-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--sw-ink);
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.pay-page .pay-logo-mark {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--sw-green-fill);
+  color: var(--sw-on-accent);
+  font-size: 13px;
+}
+
+.pay-page .pay-sandbox {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--sw-info-soft);
+  color: var(--sw-info);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.pay-page .pay-main {
+  display: flex;
+  justify-content: center;
+  padding: 48px 20px;
+}
+
+.pay-page .pay-card {
+  width: 100%;
+  max-width: 460px;
+  display: grid;
+  gap: 12px;
+  padding: 28px;
+  border: 1px solid var(--sw-line);
+  border-radius: 14px;
+  background: var(--sw-surface);
+}
+
+.pay-page .pay-eyebrow {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sw-muted);
+}
+
+.pay-page .pay-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pay-page h1 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.25;
+  font-weight: 750;
+}
+
+.pay-page .pay-amount {
+  margin: 4px 0 0;
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.pay-page .pay-note {
+  margin: 0;
+  color: var(--sw-ink-2);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.pay-page .pay-message {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+.pay-page .pay-message.error {
+  background: var(--sw-danger-soft);
+  border: 1px solid var(--sw-danger-line);
+  color: var(--sw-danger);
+}
+
+.pay-page .pay-message.ok {
+  background: var(--sw-green-soft);
+  color: var(--sw-green);
+}
+
+.pay-page .pay-actions {
+  display: grid;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.pay-page .pay-actions .tnv-button {
+  width: 100%;
+  min-height: 46px;
+}
+
+.pay-page .pay-back {
+  justify-self: start;
+  margin-top: 4px;
+  color: var(--sw-green);
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.pay-page .pay-skeleton {
+  display: grid;
+  gap: 12px;
+}
+
+.pay-page .pay-skeleton div {
+  height: 18px;
+  border-radius: 6px;
+  background: var(--sw-soft);
+}
+
+.pay-page .pay-skeleton div:nth-child(2) {
+  height: 36px;
+  width: 50%;
+}
+
+.pay-page .pay-skeleton div:nth-child(3) {
+  width: 80%;
+}
+
+@media (max-width: 480px) {
+  .pay-page .pay-main {
+    padding: 20px 14px;
+  }
+
+  .pay-page .pay-card {
+    padding: 20px;
+  }
+
+  .pay-page .pay-amount {
+    font-size: 28px;
+  }
+}
