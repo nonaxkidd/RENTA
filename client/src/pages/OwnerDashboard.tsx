@@ -11,6 +11,8 @@ import { useNotificationFeed } from "../components/useNotificationFeed";
 import PhoneTour from "../components/PhoneTour";
 import ConfirmDialog from "../components/ConfirmDialog";
 import "./OwnerDashboard.css";
+import { StatusBadge } from "../components/ui/Badge";
+import { OwnerCardSkeletons, OwnerEmptyState, OwnerNextSteps, type NextStep } from "./owner/OwnerViewParts";
 
 interface RentaUser {
   firstName?: string;
@@ -268,7 +270,8 @@ function OwnerDashboard() {
         .then((response) => setReservations(response.data.reservations ?? []))
         .catch((err) => setReservationMessage(err.response?.data?.message || "Couldn't load reservations."));
     }
-    if (activeView === "reservations") loadReservations();
+    // Loaded on mount too: the "What to do next" strip counts open requests and payments waiting.
+    loadReservations();
     const timer = window.setInterval(loadReservations, 30000);
     return () => window.clearInterval(timer);
   }, [activeView, getAuthHeaders]);
@@ -453,6 +456,68 @@ function OwnerDashboard() {
     return true;
   });
 
+  function openNewListing() {
+    resetForm();
+    setShowForm(true);
+  }
+
+  const pendingReview = listings.filter((listing) => !listing.verified && !listing.reviewNote);
+  const needsEdits = listings.filter((listing) => !listing.verified && Boolean(listing.reviewNote));
+  const openRequests = reservations.filter((reservation) => reservation.queueStatus === "queued");
+  const paymentsWaiting = reservations.filter((reservation) => reservation.queueStatus === "payment_pending");
+
+  const nextSteps: NextStep[] = [];
+  if (needsEdits.length > 0) {
+    nextSteps.push({
+      key: "edits",
+      tone: "bad",
+      count: needsEdits.length,
+      title: needsEdits.length === 1 ? "Listing needs edits" : "Listings need edits",
+      text: "A reviewer disapproved these. Fix what the note asks, then save to send them back for review.",
+      actionLabel: "Show listings",
+      onAction: () => goToListings("pending"),
+      items: needsEdits.slice(0, 3).map((listing) => ({
+        id: listing._id,
+        title: listing.title,
+        note: listing.reviewNote ?? "",
+        onEdit: () => openEditor(listing),
+      })),
+    });
+  }
+  if (openRequests.length > 0) {
+    nextSteps.push({
+      key: "requests",
+      tone: "warn",
+      count: openRequests.length,
+      title: openRequests.length === 1 ? "Reservation request to answer" : "Reservation requests to answer",
+      text: "Approve to let the tenant pay the down payment, or disapprove with a comment.",
+      actionLabel: "Review requests",
+      onAction: () => goToView("reservations"),
+    });
+  }
+  if (paymentsWaiting.length > 0) {
+    nextSteps.push({
+      key: "payments",
+      tone: "info",
+      count: paymentsWaiting.length,
+      title: paymentsWaiting.length === 1 ? "Payment waiting" : "Payments waiting",
+      text: "You approved these requests. The tenant still has to pay the down payment.",
+      actionLabel: "View reservations",
+      onAction: () => goToView("reservations"),
+    });
+  }
+  if (pendingReview.length > 0) {
+    nextSteps.push({
+      key: "review",
+      tone: "info",
+      count: pendingReview.length,
+      title: pendingReview.length === 1 ? "Listing in review" : "Listings in review",
+      text: "An administrator checks each listing before tenants can see it. Nothing to do yet.",
+      actionLabel: "Show pending listings",
+      onAction: () => goToListings("pending"),
+    });
+  }
+
   function renderListingsView() {
     return (
       <>
@@ -477,6 +542,8 @@ function OwnerDashboard() {
             account and approves each listing.
           </div>
         )}
+
+        {listingFilter === "all" && !showForm && <OwnerNextSteps steps={nextSteps} />}
 
         {showForm && (
           <form className="odash-form" onSubmit={handleCreateListing}>
@@ -609,20 +676,25 @@ function OwnerDashboard() {
           <h2>{FILTER_LABELS[listingFilter]}</h2>
 
           {loading ? (
-            <p className="odash-muted">Loading your listings...</p>
+            <OwnerCardSkeletons count={3} />
           ) : error ? (
-            <p className="odash-muted">{error}</p>
+            <p className="odash-form-message" role="alert">{error}</p>
           ) : listings.length === 0 ? (
-            <div className="odash-empty">
-              <p className="odash-empty-title">You haven't created any listings yet.</p>
-              {!showForm && (
-                <button className="odash-new-btn" onClick={() => setShowForm(true)}>+ Create your first listing</button>
-              )}
-            </div>
+            showForm ? null : (
+              <OwnerEmptyState
+                icon={<IconHome />}
+                text="Add a room or unit with its rent, barangay and photos. An administrator reviews it before tenants can see it."
+                actionLabel="Add your first listing"
+                onAction={openNewListing}
+              />
+            )
           ) : visibleListings.length === 0 ? (
-            <div className="odash-empty">
-              <p className="odash-empty-title">No listings match this filter.</p>
-            </div>
+            <OwnerEmptyState
+              icon={<IconClock />}
+              text={`None of your listings are in "${FILTER_LABELS[listingFilter]}" right now.`}
+              actionLabel="Show all listings"
+              onAction={() => goToListings("all")}
+            />
           ) : (
             <div className="odash-listing-grid">
               {visibleListings.map((listing) => (
@@ -716,19 +788,34 @@ function OwnerDashboard() {
         </div>
         {reservationMessage && <p className="odash-form-message">{reservationMessage}</p>}
         {reservations.length === 0 ? (
-          <div className="odash-empty">
-            <p className="odash-empty-title">No reservation requests yet</p>
-          </div>
+          listings.length === 0 ? (
+            <OwnerEmptyState
+              icon={<IconCalendar />}
+              text="Tenants can request a stay once you have a listing that an administrator approved."
+              actionLabel="Add your first listing"
+              onAction={() => { goToListings("all"); openNewListing(); }}
+            />
+          ) : (
+            <OwnerEmptyState
+              icon={<IconCalendar />}
+              text="No tenant has requested a stay yet. Requests for your approved listings will appear here."
+              actionLabel="View my listings"
+              onAction={() => goToListings("all")}
+            />
+          )
         ) : (
           reservations.map((reservation) => (
             <div className="odash-listing-card" key={reservation._id} style={{ marginBottom: 12 }}>
               <div className="odash-listing-info">
-                <h3>{reservation.unitId?.title || "Listing"}</h3>
+                <div className="onx-res-head">
+                  <h3>{reservation.unitId?.title || "Listing"}</h3>
+                  <StatusBadge kind="reservation" status={reservation.queueStatus} />
+                </div>
                 <p>
                   {reservation.tenantId?.firstName} {reservation.tenantId?.lastName} · {reservation.tenantId?.email}
                 </p>
                 <p>
-                  Move-in {new Date(reservation.intendedMoveIn).toLocaleDateString()} · Move-out {reservation.requestedMoveOut ? new Date(reservation.requestedMoveOut).toLocaleDateString() : "Not set"} · {reservation.occupants} occupant(s) · {reservation.queueStatus}
+                  Move-in {new Date(reservation.intendedMoveIn).toLocaleDateString()} · Move-out {reservation.requestedMoveOut ? new Date(reservation.requestedMoveOut).toLocaleDateString() : "Not set"} · {reservation.occupants} occupant(s)
                   {reservation.queuePosition ? ` · queue #${reservation.queuePosition}` : ""}
                 </p>
                 {reservation.notes && <p className="odash-hint">{reservation.notes}</p>}

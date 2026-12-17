@@ -1,0 +1,220 @@
+/* Owner view pieces, scoped to the owner shell (.odash-shell). Uses the existing --sw-* tokens.
+   Listing-card actions (odash-listing-action) are intentionally not styled here. */
+
+.odash-shell .onx-next {
+  margin: 0 0 28px;
+}
+
+.odash-shell .onx-next h2 {
+  margin: 0 0 12px;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--sw-ink);
+}
+
+.odash-shell .onx-next-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 12px;
+}
+
+.odash-shell .onx-step {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--sw-line);
+  border-left-width: 4px;
+  border-radius: 12px;
+  background: var(--sw-surface);
+}
+
+.odash-shell .onx-step.warn { border-left-color: var(--sw-warn); }
+.odash-shell .onx-step.bad { border-left-color: var(--sw-danger); }
+.odash-shell .onx-step.info { border-left-color: var(--sw-info); }
+
+.odash-shell .onx-step-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.odash-shell .onx-step-count {
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--sw-ink);
+}
+
+.odash-shell .onx-step h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--sw-ink);
+}
+
+.odash-shell .onx-step p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--sw-ink-2);
+}
+
+.odash-shell .onx-step-items {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.odash-shell .onx-step-items li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--sw-danger-soft);
+}
+
+.odash-shell .onx-step-items li > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.odash-shell .onx-step-item-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--sw-ink);
+}
+
+.odash-shell .onx-step-item-note {
+  font-size: 12px;
+  color: var(--sw-danger);
+  overflow-wrap: anywhere;
+}
+
+.odash-shell .onx-link {
+  justify-self: start;
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--sw-green);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.odash-shell .onx-empty {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 40px 20px;
+  border: 1px dashed var(--sw-line-strong);
+  border-radius: 12px;
+  background: var(--sw-surface);
+  text-align: center;
+}
+
+.odash-shell .onx-empty-icon {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--sw-green-soft);
+  color: var(--sw-green);
+}
+
+.odash-shell .onx-empty-icon svg { width: 22px; height: 22px; }
+
+.odash-shell .onx-empty p {
+  margin: 0;
+  max-width: 400px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--sw-ink-2);
+}
+
+.odash-shell .onx-button {
+  min-height: 40px;
+  padding: 8px 16px;
+  border: 1px solid var(--sw-green-fill);
+  border-radius: 10px;
+  background: var(--sw-green-fill);
+  color: var(--sw-on-accent);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.odash-shell .onx-button:hover { background: var(--sw-green-fill-hover); }
+
+.odash-shell .onx-skeletons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px;
+}
+
+.odash-shell .onx-skeleton {
+  border: 1px solid var(--sw-line);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--sw-surface);
+  padding-bottom: 14px;
+}
+
+.odash-shell .onx-skeleton-photo,
+.odash-shell .onx-skeleton-line {
+  background: var(--sw-soft);
+}
+
+.odash-shell .onx-skeleton-photo { aspect-ratio: 16 / 10; }
+
+.odash-shell .onx-skeleton-line {
+  height: 12px;
+  width: 55%;
+  margin: 12px 16px 0;
+  border-radius: 6px;
+}
+
+.odash-shell .onx-skeleton-line.wide { width: 75%; height: 16px; }
+
+.odash-shell .onx-res-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.odash-shell .renta-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--sw-line);
+  background: var(--sw-surface-2);
+  color: var(--sw-ink-2);
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.odash-shell .renta-badge.good { background: var(--sw-green-soft); border-color: transparent; color: var(--sw-green); }
+.odash-shell .renta-badge.warn { background: var(--sw-warn-soft); border-color: var(--sw-warn-line); color: var(--sw-warn); }
+.odash-shell .renta-badge.bad { background: var(--sw-danger-soft); border-color: var(--sw-danger-line); color: var(--sw-danger); }
+.odash-shell .renta-badge.info { background: var(--sw-info-soft); border-color: transparent; color: var(--sw-info); }
+
+@media (max-width: 480px) {
+  .odash-shell .onx-next-grid,
+  .odash-shell .onx-skeletons { grid-template-columns: 1fr; }
+  .odash-shell .onx-step-items li { flex-direction: column; }
+}
