@@ -11,6 +11,7 @@ import api from "../services/api";
 import { apiErrorMessage } from "../lib/apiError";
 import { contactFieldError } from "../utils/contact";
 import "./AdminDashboard.css";
+import "./admin/adminCalapan.css";
 
 interface RentaUser {
   id?: string;
