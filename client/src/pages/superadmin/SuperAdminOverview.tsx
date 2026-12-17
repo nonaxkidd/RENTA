@@ -138,6 +138,45 @@ export default function SuperAdminOverview({ onNavigate }: SuperAdminOverviewPro
       {data ? (
         <>
           <StatGroup
+            title={t("superadmin.overview.group.workload")}
+            onNavigate={onNavigate}
+            tiles={[
+              {
+                label: t("superadmin.overview.stat.ownersAwaitingReview"),
+                value: data.administration.workload.ownersAwaitingReview,
+                tone: data.administration.workload.ownersAwaitingReview > 0 ? "warning" : undefined,
+              },
+              {
+                label: t("superadmin.overview.stat.listingsAwaitingApproval"),
+                value: data.administration.workload.listingsAwaitingApproval,
+                tone: data.administration.workload.listingsAwaitingApproval > 0 ? "warning" : undefined,
+              },
+              {
+                label: t("superadmin.overview.stat.openSupportRequests"),
+                value: data.administration.workload.openSupportRequests,
+                tone: data.administration.workload.openSupportRequests > 0 ? "warning" : undefined,
+              },
+            ]}
+          />
+          <StatGroup
+            title={t("superadmin.overview.group.security")}
+            onNavigate={onNavigate}
+            tiles={[
+              {
+                label: t("superadmin.overview.stat.failedLogins24h"),
+                value: data.security.failedLoginsLast24h,
+                tone: data.security.failedLoginsLast24h > 0 ? "warning" : undefined,
+              },
+              { label: t("superadmin.overview.stat.activeSessions"), value: data.security.activeSessions },
+              {
+                label: t("superadmin.overview.stat.flagged"),
+                value: data.security.flaggedCount,
+                tone: data.security.flaggedCount > 0 ? "danger" : undefined,
+                action: { label: t("superadmin.overview.cta.openSecurity"), view: "security", icon: "shield" },
+              },
+            ]}
+          />
+          <StatGroup
             title={t("superadmin.overview.group.users")}
             onNavigate={onNavigate}
             tiles={[
@@ -180,39 +219,6 @@ export default function SuperAdminOverview({ onNavigate }: SuperAdminOverviewPro
             tiles={[
               { label: t("superadmin.overview.stat.totalActions"), value: data.administration.totalActions },
               { label: t("superadmin.overview.stat.actionsLast7Days"), value: data.administration.actionsLast7Days },
-              {
-                label: t("superadmin.overview.stat.ownersAwaitingReview"),
-                value: data.administration.workload.ownersAwaitingReview,
-                tone: data.administration.workload.ownersAwaitingReview > 0 ? "warning" : undefined,
-              },
-              {
-                label: t("superadmin.overview.stat.listingsAwaitingApproval"),
-                value: data.administration.workload.listingsAwaitingApproval,
-                tone: data.administration.workload.listingsAwaitingApproval > 0 ? "warning" : undefined,
-              },
-              {
-                label: t("superadmin.overview.stat.openSupportRequests"),
-                value: data.administration.workload.openSupportRequests,
-                tone: data.administration.workload.openSupportRequests > 0 ? "warning" : undefined,
-              },
-            ]}
-          />
-          <StatGroup
-            title={t("superadmin.overview.group.security")}
-            onNavigate={onNavigate}
-            tiles={[
-              {
-                label: t("superadmin.overview.stat.failedLogins24h"),
-                value: data.security.failedLoginsLast24h,
-                tone: data.security.failedLoginsLast24h > 0 ? "warning" : undefined,
-              },
-              { label: t("superadmin.overview.stat.activeSessions"), value: data.security.activeSessions },
-              {
-                label: t("superadmin.overview.stat.flagged"),
-                value: data.security.flaggedCount,
-                tone: data.security.flaggedCount > 0 ? "danger" : undefined,
-                action: { label: t("superadmin.overview.cta.openSecurity"), view: "security", icon: "shield" },
-              },
             ]}
           />
 
@@ -228,7 +234,16 @@ export default function SuperAdminOverview({ onNavigate }: SuperAdminOverviewPro
                 </button>
               </div>
               {data.administration.recentActivity.length === 0 ? (
-                <EmptyState title={t("superadmin.overview.noActivity")} />
+                <EmptyState
+                  title={t("superadmin.overview.noActivity")}
+                  text={t("superadmin.overview.noActivityText")}
+                  action={
+                    <button type="button" className="sw-btn sw-btn--secondary sw-btn--sm" onClick={() => onNavigate("audit")}>
+                      <Icon name="clipboard" size={16} />
+                      {t("superadmin.overview.cta.openAudit")}
+                    </button>
+                  }
+                />
               ) : (
                 <ul className="sa-activity">
                   {data.administration.recentActivity.map((entry) => (

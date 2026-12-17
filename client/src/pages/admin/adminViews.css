@@ -1,0 +1,90 @@
+/* Admin overview workload and status badges, scoped to the admin shell (.adash-shell).
+   adash-listing-grid is intentionally not styled here. */
+
+.adash-shell .awx-workload {
+  margin: 0 0 28px;
+}
+
+.adash-shell .awx-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.adash-shell .awx-card {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-height: 120px;
+  padding: 16px;
+  border: 1px solid var(--sw-line);
+  border-left: 4px solid var(--sw-warn);
+  border-radius: 12px;
+  background: var(--sw-surface);
+}
+
+.adash-shell .awx-count {
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--sw-ink);
+}
+
+.adash-shell .awx-card h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--sw-ink);
+}
+
+.adash-shell .awx-card p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--sw-ink-2);
+}
+
+.adash-shell .awx-card .adash-link-btn {
+  justify-self: start;
+  margin-top: 4px;
+}
+
+.adash-shell .awx-skeleton {
+  border-left-color: var(--sw-line);
+  background: var(--sw-soft);
+}
+
+.adash-shell .awx-clear {
+  padding: 28px 20px;
+}
+
+.adash-shell .renta-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--sw-line);
+  background: var(--sw-surface-2);
+  color: var(--sw-ink-2);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.adash-shell .renta-badge.good { background: var(--sw-green-soft); border-color: transparent; color: var(--sw-green); }
+.adash-shell .renta-badge.warn { background: var(--sw-warn-soft); border-color: var(--sw-warn-line); color: var(--sw-warn); }
+.adash-shell .renta-badge.bad { background: var(--sw-danger-soft); border-color: var(--sw-danger-line); color: var(--sw-danger); }
+.adash-shell .renta-badge.info { background: var(--sw-info-soft); border-color: transparent; color: var(--sw-info); }
+
+.adash-shell .awx-payment-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+@media (max-width: 480px) {
+  .adash-shell .awx-grid { grid-template-columns: 1fr; }
+}

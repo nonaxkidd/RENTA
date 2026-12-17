@@ -4,7 +4,9 @@ import { useNavigate, Link } from "react-router-dom";
 import SettingsPage, { type SettingsSectionId } from "./settings/SettingsPage";
 import UserEditModal from "./admin/UserEditModal";
 import NotificationsPage from "./NotificationsPage";
-import type { Role } from "../lib/auth";
+import { hasPermission, useStoredUser, type Role } from "../lib/auth";
+import { AdminWorkload, type WorkloadItem } from "./admin/AdminWorkload";
+import { StatusBadge } from "../components/ui/Badge";
 import api from "../services/api";
 import { apiErrorMessage } from "../lib/apiError";
 import { contactFieldError } from "../utils/contact";
@@ -524,6 +526,12 @@ function AdminDashboard() {
 
   const storedUser = localStorage.getItem("renta_user");
   const user: RentaUser = storedUser ? JSON.parse(storedUser) : {};
+  const permissionUser = useStoredUser();
+  const can = {
+    owners: hasPermission(permissionUser, "owners.verify"),
+    listings: hasPermission(permissionUser, "listings.review"),
+    payments: hasPermission(permissionUser, "payments.manage"),
+  };
 
   const [sidebarExpanded, setSidebarExpanded] = useState(false);
   const [activeView, setActiveView] = useState<ActiveView>(() => { const requested = new URLSearchParams(window.location.search).get("view"); return requested === "settings" || requested === "notifications" ? requested : "overview"; });
@@ -573,6 +581,10 @@ function AdminDashboard() {
   const payments = useAdminData<{ payments: AdminPayment[] }>(
     paymentStatus ? `/admin/payments?status=${paymentStatus}` : "/admin/payments",
     activeView === "payments"
+  );
+  const refundsDue = useAdminData<{ payments: AdminPayment[] }>(
+    "/admin/payments?status=needs_refund",
+    activeView === "overview" && can.payments
   );
   const audit = useAdminData<{ entries: AuditEntry[]; total?: number }>(
     auditPath,
@@ -734,8 +746,11 @@ function AdminDashboard() {
           subtitle="Here's where RENTA stands right now."
         />
 
+        <AdminWorkload loading={!stats.data && !stats.error} items={workloadItems()} />
+
         {renderAsync(stats, (s) => (
           <>
+            <h2 className="adash-section-title">RENTA at a glance</h2>
             <div className="adash-stat-grid">
               <StatCard label="Tenants" value={s.users.tenants} />
               <StatCard label="Property owners" value={s.users.owners} />
@@ -743,31 +758,59 @@ function AdminDashboard() {
               <StatCard label="Approved listings" value={s.listings.verified} />
             </div>
 
-            <h2 className="adash-section-title">Needs attention</h2>
-            <div className="adash-attention-list">
-              <AttentionRow
-                count={s.owners.awaiting_review}
-                text="owner submissions waiting for document review"
-                actionLabel="Review owners"
-                onAction={() => openOwners("awaiting_review")}
-              />
-              <AttentionRow
-                count={s.listings.unverified}
-                text="listings waiting for approval"
-                actionLabel="Review listings"
-                onAction={() => openListings("unverified")}
-              />
-              <AttentionRow
-                count={s.owners.not_submitted}
-                text="owners haven't submitted their documents yet"
-                actionLabel="View owners"
-                onAction={() => openOwners("not_submitted")}
-              />
-            </div>
+            {can.owners && s.owners.not_submitted > 0 && (
+              <div className="adash-attention-list">
+                <AttentionRow
+                  count={s.owners.not_submitted}
+                  text="owners haven't submitted their documents yet"
+                  actionLabel="View owners"
+                  onAction={() => openOwners("not_submitted")}
+                />
+              </div>
+            )}
           </>
         ))}
       </>
     );
+  }
+
+  /** Only what this admin may act on; counts come from /admin/stats and /admin/payments. */
+  function workloadItems(): WorkloadItem[] {
+    const items: WorkloadItem[] = [];
+    if (can.owners) {
+      items.push({
+        key: "owners",
+        count: awaitingCount,
+        title: "Owners to verify",
+        text: "Owner documents waiting for your review.",
+        actionLabel: "Review owners",
+        onAction: () => openOwners("awaiting_review"),
+      });
+    }
+    if (can.listings) {
+      items.push({
+        key: "listings",
+        count: unverifiedCount,
+        title: "Listings to review",
+        text: "New or edited listings waiting for approval.",
+        actionLabel: "Review listings",
+        onAction: () => openListings("unverified"),
+      });
+    }
+    if (can.payments) {
+      items.push({
+        key: "refunds",
+        count: refundsDue.data?.payments.length ?? 0,
+        title: "Payments needing a refund",
+        text: "Down payments marked for a refund.",
+        actionLabel: "Open payments",
+        onAction: () => {
+          setPaymentStatus("needs_refund");
+          setActiveView("payments");
+        },
+      });
+    }
+    return items;
   }
 
   function renderOwnersView() {
@@ -1076,13 +1119,24 @@ function AdminDashboard() {
           <option value="refunded">Refunded</option>
         </select>
         {renderAsync(payments, ({ payments: rows }) => (
-          rows.length === 0 ? <p className="adash-muted">No payments match this filter.</p> : (
+          rows.length === 0 ? (
+            <div className="adash-empty">
+              <p className="adash-empty-title">{paymentStatus ? "No payments with this status" : "No payments yet"}</p>
+              <p className="adash-empty-text">
+                {paymentStatus ? "Choose another status to see more." : "Down payments appear here once tenants check out."}
+              </p>
+              {paymentStatus && (
+                <button type="button" className="adash-link-btn" onClick={() => setPaymentStatus("")}>Show all payments</button>
+              )}
+            </div>
+          ) : (
             <div className="adash-audit-list">
               {rows.map((payment) => (
                 <div className="adash-audit-row" key={payment._id}>
-                  <div className="adash-audit-main">
+                  <div className="adash-audit-main awx-payment-head">
                     <span className="adash-audit-action">{payment.listingId?.title || "Listing"}</span>
-                    <span className="adash-audit-target">₱{payment.amount.toLocaleString()} · {payment.status}</span>
+                    <span className="adash-audit-target">₱{payment.amount.toLocaleString()}</span>
+                    <StatusBadge kind="payment" status={payment.status} />
                   </div>
                   <p className="adash-card-meta">
                     {payment.tenantId ? `${payment.tenantId.firstName || ""} ${payment.tenantId.lastName || ""}`.trim() : "Tenant"}

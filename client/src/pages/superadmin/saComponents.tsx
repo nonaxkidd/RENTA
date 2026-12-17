@@ -89,11 +89,12 @@ export function LoadingBlock({ rows = 3 }: { rows?: number }) {
   );
 }
 
-export function EmptyState({ title, text }: { title: string; text?: string }) {
+export function EmptyState({ title, text, action }: { title: string; text?: string; action?: ReactNode }) {
   return (
     <div className="sw-empty">
       <p className="sw-empty__title">{title}</p>
       {text ? <p className="sw-empty__text">{text}</p> : null}
+      {action ? <div className="sw-empty__action">{action}</div> : null}
     </div>
   );
 }
