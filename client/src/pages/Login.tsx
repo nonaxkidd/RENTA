@@ -3,8 +3,10 @@ import type { FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import api from "../services/api";
+import { Button } from "../components/ui/Button";
+import { Field } from "../components/ui/Field";
 import { homeForRole } from "../utils/roles";
-import "./Login.css";
+import { AuthNotice, AuthShell } from "./AuthShell";
 
 type Mode = "login" | "verify" | "forgot" | "code" | "password";
 
@@ -19,13 +21,15 @@ function Login() {
   const [resetToken, setResetToken] = useState("");
   const [mode, setMode] = useState<Mode>("login");
   const [message, setMessage] = useState("");
+  const [messageTone, setMessageTone] = useState<"error" | "info">("error");
+  const [busy, setBusy] = useState(false);
   const [resendIn, setResendIn] = useState(0);
 
   useEffect(() => {
     const notice = sessionStorage.getItem("renta_login_notice");
     if (!notice) return;
     sessionStorage.removeItem("renta_login_notice");
-    setMessage(notice);
+    showInfo(notice);
   }, []);
 
   useEffect(() => {
@@ -33,6 +37,16 @@ function Login() {
     const timer = window.setTimeout(() => setResendIn((seconds) => seconds - 1), 1000);
     return () => window.clearTimeout(timer);
   }, [resendIn]);
+
+  function showInfo(text: string) {
+    setMessageTone("info");
+    setMessage(text);
+  }
+
+  function showError(text: string) {
+    setMessageTone("error");
+    setMessage(text);
+  }
 
   function storeSession(token: string, user: { role?: string }) {
     localStorage.setItem("renta_token", token);
@@ -51,6 +65,7 @@ function Login() {
     if (emailRef.current) emailRef.current.value = submittedEmail;
     if (passwordRef.current) passwordRef.current.value = secret;
     try {
+      setBusy(true);
       setMessage("");
       const response = await api.post("/auth/login", { email: submittedEmail, password: secret });
       storeSession(response.data.token, response.data.user);
@@ -59,7 +74,9 @@ function Login() {
         setMode("verify");
         setResendIn(60);
       }
-      setMessage(error.response?.data?.message || "Unable to login");
+      (error.response?.data?.needsOtp ? showInfo : showError)(error.response?.data?.message || "Unable to login");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -76,11 +93,14 @@ function Login() {
   async function handleVerifyOtp(event: FormEvent) {
     event.preventDefault();
     try {
+      setBusy(true);
       setMessage("");
       const response = await api.post("/auth/verify-otp", { email: readTypedEmail(), code: otpCode.trim() });
       storeSession(response.data.token, response.data.user);
     } catch (error: any) {
-      setMessage(error.response?.data?.message || "That code could not be verified.");
+      showError(error.response?.data?.message || "That code could not be verified.");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -89,58 +109,67 @@ function Login() {
     try {
       setMessage("");
       const response = await api.post("/auth/resend-otp", { email: readTypedEmail() });
-      setMessage(response.data.message || "A new code was sent.");
+      showInfo(response.data.message || "A new code was sent.");
       setResendIn(60);
     } catch (error: any) {
-      setMessage(error.response?.data?.message || "Couldn't resend the code.");
+      showError(error.response?.data?.message || "Couldn't resend the code.");
     }
   }
 
   async function handleForgot(event: FormEvent) {
     event.preventDefault();
     try {
+      setBusy(true);
       setMessage("");
       const response = await api.post("/auth/forgot-password", { email: readTypedEmail() });
-      setMessage(response.data.message);
+      showInfo(response.data.message);
       setResetToken("");
       setMode("code");
       setResendIn(60);
     } catch (error: any) {
-      setMessage(error.response?.data?.message || "Couldn't start password reset.");
+      showError(error.response?.data?.message || "Couldn't start password reset.");
+    } finally {
+      setBusy(false);
     }
   }
 
   async function handleVerifyReset(event: FormEvent) {
     event.preventDefault();
     try {
+      setBusy(true);
       setMessage("");
       const response = await api.post("/auth/verify-reset-code", { email: readTypedEmail(), code: otpCode.trim() });
       setResetToken(response.data.resetToken || "");
       setMode("password");
-      setMessage(response.data.message || "Code verified. Choose a new password.");
+      showInfo(response.data.message || "Code verified. Choose a new password.");
     } catch (error: any) {
       setResetToken("");
-      setMessage(error.response?.data?.message || "That code could not be verified.");
+      showError(error.response?.data?.message || "That code could not be verified.");
+    } finally {
+      setBusy(false);
     }
   }
 
   async function handleReset(event: FormEvent) {
     event.preventDefault();
     if (!resetToken) {
-      setMessage("Verify the reset code before choosing a new password.");
+      showError("Verify the reset code before choosing a new password.");
       setMode("code");
       return;
     }
     try {
+      setBusy(true);
       setMessage("");
       const response = await api.post("/auth/reset-password", { resetToken, password: newPassword });
-      setMessage(response.data.message);
+      showInfo(response.data.message);
       setMode("login");
       setOtpCode("");
       setNewPassword("");
       setResetToken("");
     } catch (error: any) {
-      setMessage(error.response?.data?.message || "Couldn't reset the password.");
+      showError(error.response?.data?.message || "Couldn't reset the password.");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -148,151 +177,153 @@ function Login() {
     if (resendIn > 0) return;
     try {
       const response = await api.post("/auth/forgot-password", { email: readTypedEmail() });
-      setMessage(response.data.message);
+      showInfo(response.data.message);
       setResendIn(60);
     } catch (error: any) {
-      setMessage(error.response?.data?.message || "Couldn't resend the code.");
+      showError(error.response?.data?.message || "Couldn't resend the code.");
     }
   }
 
   const submit = mode === "verify" ? handleVerifyOtp : mode === "forgot" ? handleForgot : mode === "code" ? handleVerifyReset : mode === "password" ? handleReset : handleSubmit;
+  const resetting = mode === "forgot" || mode === "code" || mode === "password";
+  const resetStep = mode === "forgot" ? 0 : mode === "code" ? 1 : 2;
+
+  function goTo(next: Mode) {
+    setMode(next);
+    setMessage("");
+  }
+
+  const lead = mode === "forgot"
+    ? "Enter your email. If it has an account, we'll send a 6-digit code."
+    : mode === "code"
+      ? "Enter the 6-digit code from your email."
+      : mode === "password"
+        ? "Choose a new password with at least 8 characters."
+        : mode === "verify"
+          ? "Enter the 6-digit code we sent to your email."
+          : "Sign in to see your saved listings, requests and payments.";
+
+  const submitLabel = mode === "forgot" ? "Send code" : mode === "code" ? "Check code" : mode === "password" ? "Save password" : mode === "verify" ? "Verify" : "Sign in";
 
   return (
-    <div className="login-page">
-      <div className="login-brand">
-        <div className="login-logo">
-          <span className="logo-circle">R.</span>
-          <span className="logo-name">RENTA</span>
-        </div>
-        <div className="login-brand-content">
-          <p className="eyebrow">LONG-TERM RENTALS · CALAPAN CITY</p>
-          <h1>
-            Find your next place.
-            <br />
-            <span>Know it</span> before you go.
-          </h1>
-          <p className="brand-description">
-            Discover verified long-term rentals with transparent listing details and photos.
+    <AuthShell
+      headline={<>Find your next place. <em>Know it</em> before you go.</>}
+      eyebrow={resetting ? "Password reset" : "Welcome back"}
+      title={resetting ? "Reset password" : mode === "verify" ? "Check your email" : "Sign in"}
+      lead={lead}
+      footer={
+        <>
+          <p className="auth-switch">
+            Don't have an account?
+            <Link to="/register">Create an account</Link>
           </p>
-        </div>
-        <div className="login-footer">
-          <span>RENTA</span>
-          <span>•</span>
-          <span>CALAPAN CITY</span>
-        </div>
-      </div>
+          <p className="auth-fineprint">By continuing, you agree to use RENTA responsibly and provide accurate information.</p>
+        </>
+      }
+    >
+      {resetting && (
+        <ol className="auth-steps" aria-label="Password reset steps">
+          {["Email", "Code", "New password"].map((label, index) => (
+            <li key={label} className={index < resetStep ? "done" : index === resetStep ? "current" : undefined} aria-current={index === resetStep ? "step" : undefined}>
+              {label}
+            </li>
+          ))}
+        </ol>
+      )}
 
-      <div className="login-panel">
-        <div className="login-card">
-          <Link to="/" className="auth-back">← Back to home</Link>
-          <div className="mobile-logo">
-            <span className="logo-circle">R.</span>
-            <span className="logo-name">RENTA</span>
-          </div>
-          <div className="login-heading">
-            <p className="login-eyebrow">WELCOME BACK</p>
-            <h2>{mode === "forgot" || mode === "code" || mode === "password" ? "Reset password" : "Sign in"}</h2>
-            <p>
-              {mode === "forgot"
-                ? "We'll send a code if this email is registered."
-                : mode === "code"
-                  ? "Enter the 6-digit code from your email."
-                  : mode === "password"
-                    ? "Choose a new password."
-                    : "Access your RENTA account."}
-            </p>
-          </div>
+      <form className="auth-form" onSubmit={submit}>
+        <Field id="email" label="Email">
+          <input
+            id="email"
+            ref={emailRef}
+            name="email"
+            type="email"
+            autoComplete="email"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            placeholder="you@example.com"
+            onInput={(event) => setEmail(event.currentTarget.value)}
+            required
+          />
+        </Field>
 
-          <form className="login-form" onSubmit={submit}>
-            <div className="form-group">
-              <label htmlFor="email">Email</label>
+        {mode === "login" && (
+          <>
+            <Field id="password" label="Password">
               <input
-                id="email"
-                ref={emailRef}
-                name="email"
-                type="email"
-                autoComplete="email"
+                id="password"
+                ref={passwordRef}
+                name="password"
+                type="password"
+                autoComplete="current-password"
                 autoCapitalize="none"
                 autoCorrect="off"
                 spellCheck={false}
-                placeholder="you@example.com"
-                onInput={(event) => setEmail(event.currentTarget.value)}
+                placeholder="Enter your password"
                 required
               />
+            </Field>
+            <div className="auth-field-actions">
+              <button type="button" className="auth-link" onClick={() => goTo("forgot")}>
+                Forgot password?
+              </button>
             </div>
+          </>
+        )}
 
-            {mode === "login" && (
-              <div className="form-group">
-                <div className="password-label">
-                  <label htmlFor="password">Password</label>
-                  <button type="button" className="forgot-button" onClick={() => { setMode("forgot"); setMessage(""); }}>
-                    Forgot password?
-                  </button>
-                </div>
-                <input
-                  id="password"
-                  ref={passwordRef}
-                  name="password"
-                  type="password"
-                  autoComplete="current-password"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  placeholder="Enter your password"
-                  required
-                />
-              </div>
-            )}
+        {(mode === "verify" || mode === "code") && (
+          <>
+            <Field id="otp" label={mode === "verify" ? "Verification code" : "Reset code"}>
+              <input
+                id="otp"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                placeholder="6-digit code"
+                maxLength={6}
+                value={otpCode}
+                onChange={(event) => setOtpCode(event.target.value)}
+                required
+              />
+            </Field>
+            <div className="auth-field-actions">
+              <button
+                type="button"
+                className="auth-link"
+                onClick={mode === "verify" ? handleResendLoginCode : handleResendReset}
+                disabled={resendIn > 0}
+              >
+                {resendIn > 0 ? `Resend code in ${resendIn}s` : "Resend code"}
+              </button>
+            </div>
+          </>
+        )}
 
-            {mode === "verify" && (
-              <div className="form-group">
-                <label htmlFor="otp">Verification code</label>
-                <input id="otp" inputMode="numeric" autoComplete="one-time-code" placeholder="6-digit code" value={otpCode} onChange={(event) => setOtpCode(event.target.value)} required />
-                <button type="button" className="forgot-button" onClick={handleResendLoginCode} disabled={resendIn > 0}>
-                  {resendIn > 0 ? `Resend code in ${resendIn}s` : "Resend code"}
-                </button>
-              </div>
-            )}
+        {mode === "password" && resetToken && (
+          <Field id="new-password" label="New password" hint="At least 8 characters.">
+            <input
+              id="new-password"
+              type="password"
+              autoComplete="new-password"
+              minLength={8}
+              value={newPassword}
+              onChange={(event) => setNewPassword(event.target.value)}
+              required
+            />
+          </Field>
+        )}
 
-            {mode === "code" && (
-              <div className="form-group">
-                <label htmlFor="otp">Reset code</label>
-                <input id="otp" inputMode="numeric" autoComplete="one-time-code" placeholder="6-digit code" value={otpCode} onChange={(event) => setOtpCode(event.target.value)} required />
-                <button type="button" className="forgot-button" onClick={handleResendReset} disabled={resendIn > 0}>
-                  {resendIn > 0 ? `Resend code in ${resendIn}s` : "Resend code"}
-                </button>
-              </div>
-            )}
+        <AuthNotice text={message} tone={messageTone} />
 
-            {mode === "password" && resetToken && (
-              <div className="form-group">
-                <label htmlFor="new-password">New password</label>
-                <input id="new-password" type="password" minLength={8} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} required />
-              </div>
-            )}
+        <Button type="submit" busy={busy}>{submitLabel}</Button>
 
-            {message && <div className="login-message" role="status" aria-live="polite">{message}</div>}
-
-            <button type="submit" className="login-button">
-              <span>{mode === "forgot" ? "Send code" : mode === "code" ? "Check code" : mode === "password" ? "Save password" : mode === "verify" ? "Verify" : "Sign in"}</span>
-              <span className="button-arrow">→</span>
-            </button>
-          </form>
-
-          {(mode === "forgot" || mode === "code" || mode === "password" || mode === "verify") && (
-            <button type="button" className="forgot-button" onClick={() => { setMode("login"); setMessage(""); }}>
-              Back to sign in
-            </button>
-          )}
-
-          <div className="register-prompt">
-            <span>Don't have an account?</span>
-            <Link to="/register">Create an account</Link>
-          </div>
-          <p className="login-note">By continuing, you agree to use RENTA responsibly and provide accurate information.</p>
-        </div>
-      </div>
-    </div>
+        {(resetting || mode === "verify") && (
+          <Button type="button" tone="secondary" onClick={() => goTo("login")}>
+            Back to sign in
+          </Button>
+        )}
+      </form>
+    </AuthShell>
   );
 }
 
