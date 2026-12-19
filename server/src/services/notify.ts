@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 import { Notification, NotificationKind } from "../models/Notification";
 import { User } from "../models/User";
 import { getPreferences, categoryForKind, isEssentialKind } from "./preferences";
-import { isMailConfigured, sendGmail } from "./mailer";
+import { isMailConfigured, sendMail } from "./mailer";
 import { isPushConfigured, sendPushToUser } from "./webPush";
 import { getPlatformSettings } from "./platformSettings";
 
@@ -38,7 +38,7 @@ export async function notify(
     if (platform.notifications.emailEnabled && preferences.notifications.channels.email && isMailConfigured()) {
       deliveries.push((async () => {
         const recipient = await User.findById(id).select("email").lean();
-        if (recipient?.email) await sendGmail(recipient.email, `RENTA: ${title}`.slice(0, 180), body.slice(0, 4000));
+        if (recipient?.email) await sendMail(recipient.email, `RENTA: ${title}`.slice(0, 180), body.slice(0, 4000));
       })());
     }
     const results = await Promise.allSettled(deliveries);

@@ -30,7 +30,7 @@ import {
 } from "../services/sessions";
 import { recentLoginEvents, recordLoginEvent } from "../services/securityEvents";
 import { notify } from "../services/notify";
-import { sendGmail } from "../services/mailer";
+import { sendMail } from "../services/mailer";
 import { Session } from "../models/Session";
 
 const MAX_PASSWORD_LENGTH = 72;
@@ -678,12 +678,12 @@ export async function confirmEmailChange(req: Request, res: Response) {
       `Your sign-in email is now ${newEmail}. Your other devices were signed out. If this wasn't you, contact support right away.`
     );
     if (oldEmail !== newEmail) {
-      sendGmail(
+      sendMail(
         oldEmail,
         "Your RENTA email address was changed",
         `The email address of your RENTA account was changed to ${newEmail}. If you did not do this, contact RENTA support right away.`
       ).catch((error) => {
-        if (!(error instanceof Error && error.name === "GmailNotConfigured")) {
+        if (!(error instanceof Error && error.name === "MailNotConfigured")) {
           console.error("Failed to email the previous address:", error);
         }
       });

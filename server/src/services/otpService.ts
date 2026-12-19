@@ -1,7 +1,7 @@
 import { createHash, randomInt, timingSafeEqual } from "crypto";
 import mongoose from "mongoose";
 import { EmailOtp, type EmailOtpPurpose } from "../models/EmailOtp";
-import { sendGmail } from "./mailer";
+import { sendMail } from "./mailer";
 
 const OTP_TTL_MS = 10 * 60 * 1000;
 const RESEND_COOLDOWN_MS = 60 * 1000;
@@ -71,9 +71,9 @@ async function issueEmailOtp(
   });
 
   try {
-    await sendGmail(email, subject, textFor(code));
+    await sendMail(email, subject, textFor(code));
   } catch (error) {
-    const notConfigured = error instanceof Error && (error.name === "MailNotConfigured" || error.name === "GmailNotConfigured");
+    const notConfigured = error instanceof Error && error.name === "MailNotConfigured";
     const devFallback = process.env.NODE_ENV !== "production" && process.env.OTP_LOG_CODE === "true";
     if (notConfigured && devFallback) {
       console.log(`[RENTA] Email is not configured. OTP for ${email}: ${code}`);

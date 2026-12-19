@@ -852,7 +852,7 @@ export interface PublicPlatformSettings {
 export interface PublicSettingsExtra {
   /** VAPID keys present (webPush.isPushConfigured()). */
   pushConfigured: boolean;
-  /** GMAIL_USER and GMAIL_APP_PASSWORD present (mailer.isMailConfigured()). */
+  /** Brevo or Gmail is set up (mailer.isMailConfigured()). */
   emailConfigured: boolean;
   /** Upload limits after the UPLOAD_HARD_CAP_MB clamp (files.effectiveUploadLimits). Defaults to settings.uploads. */
   effectiveUploads?: UploadSettings;

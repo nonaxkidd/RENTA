@@ -16,6 +16,8 @@ export default defineConfig({
       DOCUMENT_ENCRYPTION_KEY: "test-document-key",
       GMAIL_USER: "",
       GMAIL_APP_PASSWORD: "",
+      BREVO_API_KEY: "",
+      BREVO_SENDER_EMAIL: "",
       CLIENT_ORIGIN: "http://localhost:5173",
     },
   },

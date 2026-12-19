@@ -8,7 +8,8 @@ services:
     dockerContext: ./server
     dockerfilePath: ./server/Dockerfile
     # "free" sleeps after 15 idle minutes, has 512 MB of memory (tight for panorama stitching) and
-    # blocks outgoing mail ports, so sign-up codes cannot be emailed. Use "starter" for real users.
+    # blocks outgoing mail ports (set the BREVO_* keys instead of GMAIL_* there). Use "starter" for real users.
+    # Blueprints need a card on file; DEPLOY.md explains creating the free service by hand.
     plan: starter
     region: singapore
     healthCheckPath: /api/v1/health
@@ -37,6 +38,11 @@ services:
       - key: DOCUMENT_ENCRYPTION_KEY
         sync: false
 
+      # Email: Brevo (HTTPS) works on every plan; Gmail (SMTP) needs a paid plan. Set one pair.
+      - key: BREVO_API_KEY
+        sync: false
+      - key: BREVO_SENDER_EMAIL
+        sync: false
       - key: GMAIL_USER
         sync: false
       - key: GMAIL_APP_PASSWORD

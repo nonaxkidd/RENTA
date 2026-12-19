@@ -73,8 +73,15 @@ npm run vapid:generate
 
 Gives `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`. `VAPID_SUBJECT` is `mailto:` plus an address you read.
 
-Email (sign-up and password-reset codes): turn on 2-Step Verification on the Gmail account, then create an
-**App Password** at myaccount.google.com → Security → App passwords. That gives `GMAIL_USER` and `GMAIL_APP_PASSWORD`.
+Email (sign-up and password-reset codes), one of:
+
+- **Brevo** (needed on Render's free plan, which blocks mail ports; free for 300 emails a day): sign up at
+  brevo.com, verify your sender address under **Senders**, then create a key under **SMTP & API → API keys**.
+  That gives `BREVO_API_KEY` and `BREVO_SENDER_EMAIL`.
+- **Gmail** (paid Render plan or local): turn on 2-Step Verification on the Gmail account, then create an
+  **App Password** at myaccount.google.com → Security → App passwords. That gives `GMAIL_USER` and `GMAIL_APP_PASSWORD`.
+
+When both are set, Brevo is used.
 
 Payments: from dashboard.paymongo.com → Developers, copy the secret key (`sk_test_…` while testing,
 `sk_live_…` when you go live). The webhook secret comes in step 5.
@@ -91,7 +98,7 @@ Payments: from dashboard.paymongo.com → Developers, copy the secret key (`sk_t
    | `MONGODB_URI` | from step 1 |
    | `CLIENT_ORIGIN` | for now `https://example.com`; you set the real website address in step 5 |
    | `DOCUMENT_ENCRYPTION_KEY` | from step 2 |
-   | `GMAIL_USER`, `GMAIL_APP_PASSWORD` | from step 2 |
+   | `BREVO_API_KEY`, `BREVO_SENDER_EMAIL` or `GMAIL_USER`, `GMAIL_APP_PASSWORD` | from step 2 (one pair) |
    | `PAYMONGO_SECRET_KEY` | from step 2 |
    | `PAYMONGO_WEBHOOK_SECRET` | leave empty for now; step 5 |
    | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | from step 2, or leave empty to keep push off |
@@ -107,6 +114,20 @@ Payments: from dashboard.paymongo.com → Developers, copy the secret key (`sk_t
    usually Atlas Network Access).
 5. Your API address is `https://YOUR-API.onrender.com`. Add Render's outbound addresses to Atlas
    (step 1.3) and remove `0.0.0.0/0`.
+
+### Free plan, without a card
+
+Render asks for a card before it creates a Blueprint. A single free web service can be made by hand instead:
+
+1. **New → Web Service** → the RENTA repository, branch `main`.
+2. **Language** `Docker`, **Root Directory** `server`, **Dockerfile Path** `./Dockerfile`, **Instance Type** Free.
+3. **Advanced → Health Check Path** `/api/v1/health`.
+4. Environment variables: the table above, plus the values `render.yaml` would have set:
+   `FILE_STORAGE=mongo`, `TRUST_PROXY=1`, `PAYMENT_PROVIDER=paymongo`. Use **Generate** for `JWT_SECRET`.
+   Use the `BREVO_*` keys for email; Gmail cannot send from the free plan.
+
+The free service sleeps after 15 idle minutes (the next visit waits about a minute) and has 512 MB of
+memory, so "Stitch room" may fail on large photo sets.
 
 ### First super admin
 
